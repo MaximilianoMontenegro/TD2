@@ -23,7 +23,8 @@ Uso:
     python analizar_registro.py D:/ECG_0001.CSV --desde 30 --hasta 40   (zoom del ECG)
 
 Necesita el formato nuevo del CSV (columnas muestra,ecg,bpm,rr_ms,qrs_ms,r_mv,sqi),
-que es el que graba el firmware actual.
+que es el que graba el firmware actual. Si además trae la columna evento
+(firmware con menú), marca en la figura los eventos anotados con el teclado.
 
 Cómo leer la comparación con la PC: el equipo escribe en cada fila la FC
 vigente en el momento de grabar el bloque (hasta ~0,4 s después de la muestra)
@@ -121,6 +122,11 @@ def main():
         print(s); L.append(s)
 
     p(f"Sesión {nombre}: {n / FS:.1f} s ({n / FS / 60:.1f} min)")
+    # Eventos marcados con el teclado (MENU > GRABACION SD > MARCAR EVENTO);
+    # la columna existe desde la versión del firmware con menú.
+    eventos = np.where(d["evento"] > 0)[0] / FS if "evento" in d else np.array([])
+    if len(eventos):
+        p("Eventos marcados: " + ", ".join(f"{e:.1f} s" for e in eventos))
     p("")
     p("1) Calidad de la señal (según el equipo)")
     p(f"   electrodo suelto (LEAD OFF): {100 * suelto.mean():5.1f} % del tiempo")
@@ -169,6 +175,10 @@ def main():
     ax[a + 1].plot(t, v2, color="#ea580c", lw=0.9, label="PC (detector_ref.py)")
     ax[a + 1].set_ylabel("FC [lpm]"); ax[a + 1].legend(fontsize=7, loc="upper right")
     ax[a + 1].set_title("Frecuencia cardíaca mostrada (vacío = la pantalla muestra ---)", fontsize=9, fontweight="bold")
+    for e in eventos:                                   # eventos: líneas violetas
+        for k in (a, a + 1):
+            ax[k].axvline(e, color="#7c3aed", ls="--", lw=1)
+        ax[a].text(e, 2.7, " evento", color="#7c3aed", fontsize=7, va="top")
     estado = np.where(suelto, 0, np.where(ok, 2, 1))
     ax[a + 2].imshow(estado[np.newaxis, :], aspect="auto", cmap=matplotlib.colors.ListedColormap(["#ef4444", "#facc15", "#22c55e"]),
                      vmin=0, vmax=2, extent=[0, t[-1], 0, 1], interpolation="nearest")

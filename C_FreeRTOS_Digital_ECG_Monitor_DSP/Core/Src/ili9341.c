@@ -13,9 +13,9 @@
 #include <stdio.h>
 
 /* Banda del grafico donde se dibuja la grilla de papel de ECG. */
-#define ECG_GRID_TOP    160u   /* mitad inferior de la pantalla vertical 240 x 320 */
+#define ECG_GRID_TOP    172u   /* zona del grafico: filas 172..319 (= GRAPH_Y de ecg_display.c) */
 #define ECG_GRID_BOTTOM 320u
-#define ECG_GRID_PHASE   20u   /* la fila central (80) cae sobre un cuadro grande */
+#define ECG_GRID_PHASE   26u   /* la fila central (74) cae sobre un cuadro grande: 74 + 26 = 100 */
 #define ECG_GRID_FINE   0x6000   /* rojo medio: cuadrito chico */
 
 uint16_t ILI9341_WIDTH  = ILI9341_TFTWIDTH;

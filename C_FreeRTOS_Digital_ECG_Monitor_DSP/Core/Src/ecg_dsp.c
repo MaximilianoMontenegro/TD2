@@ -12,8 +12,9 @@
  *            Hamming, fc = 43 Hz: pasa <= 38 Hz (rizado 0,02 dB) y atenua
  *            >= 51 dB desde 48 Hz (50 Hz: -59 dB). Retardo constante de
  *            41 muestras (164 ms): no deforma el QRS ni el segmento ST.
- *          - Alternativa anterior (ECG_LP_FIR = 0): notch de 50 Hz (Q = 8) +
- *            Butterworth de 4to orden en 40 Hz, ambos IIR en DF1.
+ *          - Alternativa del anteproyecto: notch de 50 Hz (Q = 8) + Butterworth
+ *            de 4to orden en 40 Hz, ambos IIR en DF1. Se elige en vivo desde
+ *            el menu (FILTRO); al cambiar, los filtros vuelven a cero.
  *          - Pasa-banda 5-15 Hz (f0 = 8,66 Hz, Q = 0,866) solo para detectar:
  *            es la banda donde el QRS domina sobre la onda T y el ruido.
  *
@@ -25,6 +26,7 @@
 #include "ecg_qrs.h"
 #include "ecg_display.h"
 #include "ecg_logger.h"
+#include "ecg_menu.h"
 #include "arm_math.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -33,7 +35,6 @@
 /* ---------------------------------------------------------------------------
  * Configuracion
  * ------------------------------------------------------------------------- */
-#define ECG_LP_FIR          1     /**< 1 = FIR de fase lineal, 0 = notch + IIR.  */
 #define FIR_NUM_TAPS       83u    /**< Coeficientes del FIR pasa-bajos.          */
 #define ADC_SAT_MIN        13u    /**< Muestras en el riel para declarar
                                        saturacion (> medio bloque = 50 ms; una
@@ -62,13 +63,13 @@ static const float32_t hp_coeffs[5] = { 0.99115360f, -1.98230719f, 0.99115360f,
                                         1.98222893f, -0.98238545f };
 
 /** Notch 50 Hz, Q = 8 (DF1). Un Q mas alto deja 145 ms de "ringing" despues
-    de cada QRS; con Q = 8 baja a ~50 ms y cubre 47-53 Hz. Solo si ECG_LP_FIR = 0. */
+    de cada QRS; con Q = 8 baja a ~50 ms y cubre 47-53 Hz. Filtro IIR del menu. */
 static arm_biquad_casd_df1_inst_f32 notch_filter;
 static float32_t notch_state[4];
 static float32_t notch_coeffs[5] = { 0.9438954f, -0.5833578f, 0.9438954f,
                                      0.5833578f, -0.8877909f };
 
-/** Pasa-bajos Butterworth 4to orden, 40 Hz = 2 biquads (DF1). Solo si ECG_LP_FIR = 0. */
+/** Pasa-bajos Butterworth 4to orden, 40 Hz = 2 biquads (DF1). Filtro IIR del menu. */
 static arm_biquad_casd_df1_inst_f32 lp_filter;
 static float32_t lp_state[8];
 static float32_t lp_coeffs[10] = {
@@ -76,7 +77,6 @@ static float32_t lp_coeffs[10] = {
     0.175407f, 0.350814f, 0.175407f, 0.809946f, -0.511573f    /* Q = 1,3066 */
 };
 
-#if ECG_LP_FIR
 /** Pasa-bajos FIR de fase lineal (ventana de Hamming, 83 coeficientes). Es
     simetrico: el orden invertido que pide CMSIS es el mismo. */
 static arm_fir_instance_f32 lp_fir;
@@ -100,7 +100,6 @@ static const float32_t lp_fir_coeffs[FIR_NUM_TAPS] = {
     -1.105944044e-03f,  1.457422040e-04f,  9.371166234e-04f,  6.587077514e-04f, -1.731523225e-04f,
     -6.733264890e-04f, -4.434846633e-04f,  1.994867343e-04f
 };
-#endif
 
 /** Pasa-banda 5-15 Hz (DF2T), solo para el camino de deteccion. */
 static arm_biquad_cascade_df2T_instance_f32 qrs_bp_filter;
@@ -115,6 +114,7 @@ static float32_t dsp_a[ECG_BLOCK_LEN];     /**< Bloque decimado / pasa-altos.  *
 static float32_t dsp_b[ECG_BLOCK_LEN];     /**< ECG filtrado (de pantalla).    */
 static float32_t qrs_bp[ECG_BLOCK_LEN];    /**< Senal de deteccion 5-15 Hz.    */
 static uint8_t   hp_prime = 1u;            /**< Pre-cargar el HP en el proximo bloque. */
+static uint8_t   s_iir    = 0u;            /**< Filtro en uso: 0 = FIR, 1 = notch + IIR. */
 static TaskHandle_t        s_task = NULL;
 static UART_HandleTypeDef *s_huart_plot = NULL;
 
@@ -132,9 +132,7 @@ static void ECG_DSP_ResetFilters(void)
     memset(notch_state,  0, sizeof(notch_state));
     memset(hp_state,     0, sizeof(hp_state));
     memset(lp_state,     0, sizeof(lp_state));
-#if ECG_LP_FIR
     memset(lp_fir_state, 0, sizeof(lp_fir_state));
-#endif
     memset(qrs_bp_state, 0, sizeof(qrs_bp_state));
     hp_prime = 1u;
     ECG_QRS_Reset();
@@ -176,7 +174,24 @@ static void ECG_DSP_PlotUart(const int16_t *p, uint16_t n)
  */
 static void ECG_DSP_ProcessBlock(const uint16_t *pRaw, int16_t *pOut)
 {
-    if (AD8232_LeadsOff() != 0u)
+    uint8_t measuring = ECG_Menu_Measuring();
+    uint8_t iir       = ECG_Menu_FilterIir();
+
+    /* Cambio de filtro desde el menu: se arranca de cero con el nuevo. */
+    if (iir != s_iir)
+    {
+        s_iir = iir;
+        ECG_DSP_ResetFilters();
+    }
+
+    if (measuring == 0u)
+    {
+        /* Medicion apagada desde el teclado (AD8232 en reposo). */
+        ECG_DSP_ResetFilters();
+        memset(pOut, 0, ECG_BLOCK_LEN * sizeof(int16_t));
+        ecg_lead_status = 0u;
+    }
+    else if (AD8232_LeadsOff() != 0u)
     {
         /* Electrodo suelto: la salida no tiene sentido. Filtros a cero. */
         ECG_DSP_ResetFilters();
@@ -215,12 +230,15 @@ static void ECG_DSP_ProcessBlock(const uint16_t *pRaw, int16_t *pOut)
 
         /* 3. Pasa-altos 0,5 Hz (in-place) y pasa-bajos. */
         arm_biquad_cascade_df2T_f32(&hp_filter, dsp_a, dsp_a, ECG_BLOCK_LEN);
-#if ECG_LP_FIR
-        arm_fir_f32(&lp_fir, dsp_a, dsp_b, ECG_BLOCK_LEN);
-#else
-        arm_biquad_cascade_df1_f32(&notch_filter, dsp_a, dsp_b, ECG_BLOCK_LEN);
-        arm_biquad_cascade_df1_f32(&lp_filter,    dsp_b, dsp_b, ECG_BLOCK_LEN);
-#endif
+        if (s_iir == 0u)
+        {
+            arm_fir_f32(&lp_fir, dsp_a, dsp_b, ECG_BLOCK_LEN);
+        }
+        else
+        {
+            arm_biquad_cascade_df1_f32(&notch_filter, dsp_a, dsp_b, ECG_BLOCK_LEN);
+            arm_biquad_cascade_df1_f32(&lp_filter,    dsp_b, dsp_b, ECG_BLOCK_LEN);
+        }
 
         /* 4. Camino de deteccion, independiente del de pantalla. */
         arm_biquad_cascade_df2T_f32(&qrs_bp_filter, dsp_b, qrs_bp, ECG_BLOCK_LEN);
@@ -248,7 +266,7 @@ static void ECG_DSP_ProcessBlock(const uint16_t *pRaw, int16_t *pOut)
         memcpy(msg.s, pOut, sizeof(msg.s));
         ECG_Display_Push(&msg);
     }
-    ECG_Logger_Push(pOut);
+    if (measuring != 0u) { ECG_Logger_Push(pOut); }
     ECG_DSP_PlotUart(pOut, ECG_BLOCK_LEN);
     ecg_abs_base += ECG_BLOCK_LEN;
 }
@@ -271,9 +289,7 @@ static void ECG_DSP_Task(void *argument)
     arm_biquad_cascade_df2T_init_f32(&hp_filter,   1u, hp_coeffs,    hp_state);
     arm_biquad_cascade_df1_init_f32(&lp_filter,    2u, lp_coeffs,    lp_state);
     arm_biquad_cascade_df2T_init_f32(&qrs_bp_filter, 1u, qrs_bp_coeffs, qrs_bp_state);
-#if ECG_LP_FIR
     arm_fir_init_f32(&lp_fir, FIR_NUM_TAPS, lp_fir_coeffs, lp_fir_state, ECG_BLOCK_LEN);
-#endif
     ECG_QRS_Reset();
 
     /* Contador de ciclos del DWT para medir el costo del procesamiento. */

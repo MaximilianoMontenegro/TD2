@@ -11,11 +11,13 @@
  *             -> sd_spi.c                comandos de la SD en modo SPI
  *             -> HAL SPI1 (PA5/PA6/PA7) + CS en PB6
  *          @endverbatim
- *          Cada arranque crea un archivo nuevo ECG_0001.CSV, ECG_0002.CSV...
- *          con una fila por muestra (250 por segundo):
+ *          Cada vez que se enciende la medicion se crea un archivo nuevo
+ *          (ECG_0001.CSV, ECG_0002.CSV...) con una fila por muestra (250 por
+ *          segundo). Al apagarla desde el teclado el archivo se cierra.
  *          @verbatim
- *          muestra,ecg,bpm,rr_ms,qrs_ms,r_mv,sqi
+ *          muestra,ecg,bpm,rr_ms,qrs_ms,r_mv,sqi,evento
  *          @endverbatim
+ *          evento = 1 en la fila donde se marco un evento desde el menu.
  *          La tarea tiene la prioridad mas baja de la aplicacion: si la SD se
  *          demora escribiendo, nunca frena la adquisicion ni el dibujo.
  *
@@ -53,5 +55,7 @@ extern volatile uint8_t  sd_logging_ok;    /**< 1 = tarjeta montada y escribiend
 extern volatile int      sd_fresult;       /**< Ultimo codigo FRESULT (0 = FR_OK).   */
 extern volatile uint32_t sd_write_errors;  /**< Escrituras fallidas (debe ser 0).    */
 extern volatile uint16_t sd_file_num;      /**< Numero nnnn del ECG_nnnn.CSV actual. */
+extern volatile uint32_t sd_rec_samples;   /**< Muestras grabadas en el archivo actual. */
+extern volatile uint16_t sd_events;        /**< Eventos marcados en el archivo actual.  */
 
 #endif /* ECG_LOGGER_H */

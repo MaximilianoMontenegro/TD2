@@ -15,6 +15,8 @@
   *          ESCRUTAR  ad8232.c       TIM3 + ADC1 + DMA, electrodos, SDN
   *          PROCESAR  ecg_dsp.c      tarea DSP: decimacion y filtros
   *                    ecg_qrs.c      detector de QRS + calidad de senal
+  *          ESCRUTAR  ecg_keys.c     teclado 1x4 (antirrebote)
+  *          PROCESAR  ecg_menu.c     menu de usuario (maquina de estados)
   *          ACTIVAR   ecg_display.c  tarea de pantalla (defaultTask)
   *                    ecg_logger.c   tarea de registro en microSD
   *          Drivers   ili9341.c, sd_spi.c, user_diskio.c (FatFs)
@@ -48,6 +50,7 @@
 #include "ecg_dsp.h"
 #include "ecg_display.h"
 #include "ecg_logger.h"
+#include "ecg_keys.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -180,6 +183,7 @@ int main(void)
      a la pantalla ni a la tarjeta. */
   ECG_DSP_Start(&huart2);        /* tarea DSP; ECG por UART para el Serial Plotter */
   ECG_Logger_Start();            /* tarea de registro en microSD                  */
+  ECG_Keys_Start();              /* teclado 1x4: pines, cola de eventos y tarea   */
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */

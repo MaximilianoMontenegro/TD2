@@ -77,6 +77,13 @@
 /** Pila de la tarea de registro en palabras (1024 = 4 KB: sprintf con float). */
 #define ECG_LOG_TASK_STACK   1024u
 
+/** Prioridad de la tarea del teclado (32 = osPriorityAboveNormal): corre cada
+    10 ms y dura microsegundos; asi la SD nunca atrasa la lectura de teclas. */
+#define ECG_KEYS_TASK_PRIO     32
+
+/** Pila de la tarea del teclado en palabras (128 = 512 bytes). */
+#define ECG_KEYS_TASK_STACK   128u
+
 /* ========================================================================== */
 /*  Mensaje entre tareas                                                      */
 /* ========================================================================== */
