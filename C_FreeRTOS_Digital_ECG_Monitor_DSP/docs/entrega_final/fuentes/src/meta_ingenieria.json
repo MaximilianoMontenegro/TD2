@@ -1,0 +1,13 @@
+{
+ "doc_titulo": "Manual de Ingeniería",
+ "doc_subtitulo": "Monitor de ECG digital de una derivación",
+ "proyecto": "Electrocardiograma Digital",
+ "integrantes": [
+  "Facundo Costarelli",
+  "Christian Butkus",
+  "Maximiliano Montenegro"
+ ],
+ "fecha": "Diciembre de 2026",
+ "encabezado": "Técnicas Digitales II – Grupo 2 – Electrocardiograma Digital – Manual de Ingeniería",
+ "proyecto_dir": "C:/Users/facundo/STM32CubeIDE/workspace_1.19.0/C_FreeRTOS_Digital_ECG_Monitor_DSP"
+}

@@ -84,6 +84,13 @@
 /** Pila de la tarea del teclado en palabras (128 = 512 bytes). */
 #define ECG_KEYS_TASK_STACK   128u
 
+/** Prioridad de la tarea USB (20): por debajo de la pantalla (24) y por
+    encima del registro en SD (16). Si la PC no lee, solo espera. */
+#define ECG_USB_TASK_PRIO      20
+
+/** Pila de la tarea USB en palabras (384 = 1,5 KB; no usa printf). */
+#define ECG_USB_TASK_STACK    384u
+
 /* ========================================================================== */
 /*  Mensaje entre tareas                                                      */
 /* ========================================================================== */

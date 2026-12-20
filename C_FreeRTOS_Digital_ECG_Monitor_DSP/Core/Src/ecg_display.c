@@ -8,7 +8,7 @@
  *          espejado: y = 0 queda abajo en la pantalla fisica):
  *          @verbatim
  *          y =   0..11   barra de teclas: que hace cada tecla 1..4 (abajo de todo)
- *          y =  13..33   encabezado: ECG, ganancia, filtro, REC, estado
+ *          y =  13..33   encabezado: ECG, ganancia, filtro, USB, REC, estado
  *          y =  34..168  panel: FC, RR, QRS, R, VAR con referencia y estado
  *          y = 172..319  grafico de un latido, o el menu (arriba de todo)
  *          @endverbatim
@@ -26,6 +26,7 @@
 #include "ecg_menu.h"
 #include "ecg_keys.h"
 #include "ecg_logger.h"
+#include "ecg_usb.h"
 #include "ili9341.h"
 #include "FreeRTOS.h"
 #include "stream_buffer.h"
@@ -137,7 +138,7 @@ static void ECG_Display_UpdatePanel(uint8_t gidx, uint32_t tick)
                                           " FC BAJA", " FC ALTA", "        " };
     static const uint16_t st_col[] = { ILI9341_GRAY, ILI9341_RED, ILI9341_YELLOW, ILI9341_GREEN,
                                        ILI9341_RED, ILI9341_RED, ILI9341_RED };
-    static int32_t c_gain = -1, c_lead = -1, c_bpm = -2, c_rr = -2, c_filt = -1, c_rec = -1;
+    static int32_t c_gain = -1, c_lead = -1, c_bpm = -2, c_rr = -2, c_filt = -1, c_rec = -1, c_usb = -1;
     static int32_t c_qrs = -2, c_rmv = -2, c_var = -2, c_rit = -1;
     static int8_t  c_st[4] = { -1, -1, -1, -1 };
 
@@ -164,6 +165,12 @@ static void ECG_Display_UpdatePanel(uint8_t gidx, uint32_t tick)
     {
         c_rec = v;
         ILI9341_WriteString(100, PY(11), (v != 0) ? "REC" : "   ", ILI9341_RED, ILI9341_BLUE, 1);
+    }
+    v = ECG_USB_Connected();                 /* PC conectada por USB */
+    if (v != c_usb)
+    {
+        c_usb = v;
+        ILI9341_WriteString(122, PY(2), (v != 0) ? "USB" : "   ", ILI9341_GREEN, ILI9341_BLUE, 1);
     }
 
     if (meas == 0u)          { v = 0; }

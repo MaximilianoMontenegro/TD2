@@ -25,6 +25,8 @@
 #include "ecg_display.h"
 #include "ecg_logger.h"
 #include "ad8232.h"
+#include "ecg_usb.h"
+#include "ecg_clock.h"
 #include "FreeRTOS.h"
 #include <string.h>
 
@@ -211,10 +213,10 @@ static void build_view(void)
         }
         if (ecg_sqi_ok != 0u) { kvn(b, "CALIDAD (SQI)", ecg_sqi_cc, NULL); } else { kv(b, "CALIDAD (SQI)", "---"); }
         add(b);
-        kvn(b, "LATIDOS", ecg_beat_count, NULL); add(b);
+        kv(b, "RELOJ", (clk_hse_ok != 0u) ? "HSE ST-LINK" : "HSI INTERNO"); add(b);
+        kv(b, "USB PC", (ECG_USB_Connected() != 0u) ? "CONECTADA" : "NO"); add(b);
         if (sd_logging_ok != 0u) { file_name(f); kv(b, "SD", f); } else { kv(b, "SD", "SIN GRABAR"); }
         add(b);
-        kvn(b, "GRABADO", secs, " S"); add(b);
         kvn(b, "HEAP LIBRE", (uint32_t)xPortGetFreeHeapSize() / 1024u, " KB"); add(b);
         kvn(b, "BLOQ. PERDIDOS", dsp_overrun_count + disp_gap_count, NULL); add(b);
         break;

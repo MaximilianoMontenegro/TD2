@@ -1,0 +1,16 @@
+{
+ "doc_titulo": "Manual de Reparaciones",
+ "doc_subtitulo": "Monitor de ECG digital de una derivación",
+ "proyecto": "Electrocardiograma Digital",
+ "integrantes": [
+  "Facundo Costarelli",
+  "Christian Butkus",
+  "Maximiliano Montenegro"
+ ],
+ "fecha": "Diciembre de 2026",
+ "encabezado": "Técnicas Digitales II – Grupo 2 – Electrocardiograma Digital – Manual de Reparaciones",
+ "proyecto_dir": "C:/Users/facundo/STM32CubeIDE/workspace_1.19.0/C_FreeRTOS_Digital_ECG_Monitor_DSP",
+ "portada_img": "figs/monitor_foto.png",
+ "portada_cm": 5.0,
+ "h1_nueva_pagina": false
+}

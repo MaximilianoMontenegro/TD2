@@ -27,6 +27,7 @@
 #include "ecg_display.h"
 #include "ecg_logger.h"
 #include "ecg_menu.h"
+#include "ecg_usb.h"
 #include "arm_math.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -265,6 +266,7 @@ static void ECG_DSP_ProcessBlock(const uint16_t *pRaw, int16_t *pOut)
         msg.base = ecg_abs_base;
         memcpy(msg.s, pOut, sizeof(msg.s));
         ECG_Display_Push(&msg);
+        ECG_USB_Push(&msg);              /* mismo bloque hacia la PC */
     }
     if (measuring != 0u) { ECG_Logger_Push(pOut); }
     ECG_DSP_PlotUart(pOut, ECG_BLOCK_LEN);

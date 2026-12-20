@@ -42,6 +42,7 @@
 #include "main.h"
 #include "cmsis_os.h"
 #include "fatfs.h"
+#include "usb_device.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -51,6 +52,8 @@
 #include "ecg_display.h"
 #include "ecg_logger.h"
 #include "ecg_keys.h"
+#include "ecg_usb.h"
+#include "ecg_clock.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -125,14 +128,16 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  /* Si el HSE (8 MHz del ST-LINK) no arranca, SystemClock_Config() termina
+     en Error_Handler(): ecg_clock.c arma el reloj con el HSI y sigue. */
+  ECG_Clock_BeginConfig();
   /* USER CODE END Init */
 
   /* Configure the system clock */
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  ECG_Clock_EndConfig();         /* registra la fuente de reloj (HSE o HSI) */
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -171,6 +176,7 @@ int main(void)
      tareas que las usan. */
   ECG_Display_CreateQueue();     /* DSP -> pantalla: bloques con indice absoluto */
   ECG_Logger_CreateQueue();      /* DSP -> SD: bloques de muestras               */
+  ECG_USB_CreateQueue();         /* DSP -> PC por USB: bloques con indice        */
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
@@ -184,6 +190,8 @@ int main(void)
   ECG_DSP_Start(&huart2);        /* tarea DSP; ECG por UART para el Serial Plotter */
   ECG_Logger_Start();            /* tarea de registro en microSD                  */
   ECG_Keys_Start();              /* teclado 1x4: pines, cola de eventos y tarea   */
+  ECG_USB_Start();               /* envio a la PC por USB CDC (el USB lo inicia
+                                    MX_USB_DEVICE_Init() en la defaultTask)       */
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -223,15 +231,14 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_BYPASS;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
-  RCC_OscInitStruct.PLL.PLLM = 16;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = 8;
   RCC_OscInitStruct.PLL.PLLN = 336;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV4;
-  RCC_OscInitStruct.PLL.PLLQ = 2;
+  RCC_OscInitStruct.PLL.PLLQ = 7;
   RCC_OscInitStruct.PLL.PLLR = 2;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -550,6 +557,8 @@ static void MX_GPIO_Init(void)
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument)
 {
+  /* init code for USB_DEVICE */
+  MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 5 */
   /* Tarea de pantalla: ver ecg_display.c. No retorna. */
   ECG_Display_Task(argument);
@@ -585,6 +594,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
+  /* Falla del HSE durante SystemClock_Config(): se sigue con el HSI. */
+  if (ECG_Clock_HandleError() != 0u) { return; }
   /* User can add his own implementation to report the HAL error return state */
   __disable_irq();
   while (1)

@@ -1,0 +1,4 @@
+pyserial
+numpy
+matplotlib
+# Tkinter viene incluido con Python para Windows (no se instala con pip)
