@@ -1,0 +1,9 @@
+{
+ "doc_titulo": "Anexo de código",
+ "doc_subtitulo": "Firmware y software del Monitor de ECG digital",
+ "proyecto": "Electrocardiograma Digital",
+ "integrantes": ["Facundo Costarelli", "Christian Butkus", "Maximiliano Montenegro"],
+ "fecha": "Diciembre de 2026",
+ "encabezado": "Técnicas Digitales II – Grupo 2 – Electrocardiograma Digital – Anexo de código",
+ "proyecto_dir": "C:/Users/facundo/STM32CubeIDE/workspace_1.19.0/C_FreeRTOS_Digital_ECG_Monitor_DSP"
+}

@@ -1,0 +1,22 @@
+# Compilación de STM32CubeIDE
+02_Firmware/**/Debug/
+02_Firmware/**/Release/
+*.o
+*.d
+*.su
+*.map
+*.list
+
+# Python
+__pycache__/
+*.pyc
+
+# Documentación: salidas intermedias (los PDF y Word finales están en 01_Documentacion)
+01_Documentacion/fuentes/out/
+01_Documentacion/fuentes/src/informe.md
+~$*
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
