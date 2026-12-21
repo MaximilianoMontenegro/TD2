@@ -187,13 +187,13 @@ La {tab:probs} resume los problemas más importantes del desarrollo, agrupados p
 
 Los siguientes videos muestran el equipo funcionando. Los videos 1 a 4 corresponden a la versión con módulos cableados y el 5 al montaje sobre el shield ({tab:videos}).
 
-!tab videos | Videos del proyecto. | 0.5,2.2,1.05,3.35,1.6
+!tab videos | Videos del proyecto, publicados en YouTube. | 0.5,2.1,1.0,3.0,2.1
 | N.º | Título | Duración | Contenido | Enlace |
-| 1 | Monitor de ECG: equipo, microSD e interfaz de PC | 4:04 | Presentación del equipo armado, la tarjeta microSD y la interfaz de PC | **[completar enlace]** |
-| 2 | Monitor de ECG: recorrido por el teclado y los menús | 11:58 | Medición en vivo, pausa, apagado, todos los submenús, alarma de FC y la interfaz de PC conectada (señal limpia y con ruido) | **[completar enlace]** |
-| 3 | Monitor de ECG: insumos y preparación | 2:07 | Electrodos descartables, gel conductor y alcohol | **[completar enlace]** |
-| 4 | Monitor de ECG: colocación de los electrodos | 1:19 | Posición de RA (rojo), LA (amarillo) y RL (verde) | **[completar enlace]** |
-| 5 | Monitor de ECG montado sobre el shield | 0:38 | Equipo sobre el shield de interconexión: pantalla, teclado, ficha USB e interfaz de PC recibiendo el ECG | **[completar enlace]** |
+| 1 | Monitor de ECG: equipo, microSD e interfaz de PC | 4:04 | Presentación del equipo armado, la tarjeta microSD y la interfaz de PC | [youtu.be/kh6FAXs7zkY](https://youtu.be/kh6FAXs7zkY) |
+| 2 | Monitor de ECG: recorrido por el teclado y los menús | 11:58 | Medición en vivo, pausa, apagado, todos los submenús, alarma de FC y la interfaz de PC conectada (señal limpia y con ruido) | [youtu.be/25jH-ipq0aA](https://youtu.be/25jH-ipq0aA) |
+| 3 | Monitor de ECG: insumos y preparación | 2:07 | Electrodos descartables, gel conductor y alcohol | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
+| 4 | Monitor de ECG: colocación de los electrodos | 1:19 | Posición de RA (rojo), LA (amarillo) y RL (verde) | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
+| 5 | Monitor de ECG montado sobre el shield | 0:38 | Equipo sobre el shield de interconexión: pantalla, teclado, ficha USB e interfaz de PC recibiendo el ECG | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
 
 # Conclusiones {#conclusiones}
 

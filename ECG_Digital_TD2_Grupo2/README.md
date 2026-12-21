@@ -23,13 +23,13 @@ El hardware existe en dos montajes con el mismo firmware: los módulos intercone
 
 | N.º | Video | Duración | YouTube |
 |---|---|---|---|
-| 1 | Equipo, microSD e interfaz de PC | 4:04 | [completar enlace] |
-| 2 | Recorrido por el teclado, los menús y la interfaz de PC | 11:58 | [completar enlace] |
-| 3 | Insumos y preparación | 2:07 | [completar enlace] |
-| 4 | Colocación de los electrodos | 1:19 | [completar enlace] |
-| 5 | Equipo montado sobre el shield | 0:38 | [completar enlace] |
+| 1 | Equipo, microSD e interfaz de PC | 4:04 | [youtu.be/kh6FAXs7zkY](https://youtu.be/kh6FAXs7zkY) |
+| 2 | Recorrido por el teclado, los menús y la interfaz de PC | 11:58 | [youtu.be/25jH-ipq0aA](https://youtu.be/25jH-ipq0aA) |
+| 3 | Insumos y preparación | 2:07 | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
+| 4 | Colocación de los electrodos | 1:19 | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
+| 5 | Equipo montado sobre el shield | 0:38 | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
 
-Los videos 2 (español) y 2 (inglés) se recomprimieron para quedar por debajo del límite de 100 MB por archivo de GitHub; la versión de calidad completa es la de YouTube.
+El video 2 se recomprimió para quedar por debajo del límite de 100 MB por archivo de GitHub; la versión de calidad completa es la de YouTube. Los videos en inglés están solo en esta carpeta.
 
 ## Uso rápido
 

@@ -149,7 +149,7 @@ Además de las PCB de los módulos comerciales (Nucleo-64 MB1136 de 4 capas, mó
 
 # Consumos eléctricos y dimensionamiento
 
-!tab consumos | Consumo estimado (valores de hojas de datos; a confirmar con un medidor USB). | 2.6,1.2,1.2,2.6
+!tab consumos | Consumo estimado a partir de las hojas de datos. | 2.6,1.2,1.2,2.6
 | Bloque | Tensión | Corriente | Comentario |
 | STM32F446RE a 84 MHz con periféricos | 3,3 V | 20 – 40 mA | Con ART y periféricos activos |
 | ST-LINK/V2-1 y LEDs | 5 V / 3,3 V | 30 – 50 mA | Siempre activo |
