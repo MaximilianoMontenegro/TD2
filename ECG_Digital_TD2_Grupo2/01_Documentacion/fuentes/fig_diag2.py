@@ -71,7 +71,7 @@ pasos = [
     (3.3, "¿La microSD graba (REC en el encabezado)?",
      "Sin REC: tarjeta FAT32 (≤ 32 GB por partición), bien insertada, menú GRABACIÓN SD\n= SÍ. DIAGNÓSTICO muestra «SD SIN GRABAR» si no pudo montarla."),
     (1.4, "¿La PC recibe datos por USB (USB en el encabezado)?",
-     "Sin USB: revisar D+ (PA12) / D− (PA11) / GND, cable de datos, puerto COM\nen el Administrador de dispositivos (VID 0483, PID 5740)."),
+     "Sin USB: revisar D+ (PA12) / D− (PA11) / GND, cable de datos. En el\nAdministrador de dispositivos: interfaz humana (HID), VID 0483 y PID 5750."),
 ]
 for y, preg, sol in pasos:
     rombo(ax, 4.3, y, 7.6, 1.25, preg, tam=8.8)

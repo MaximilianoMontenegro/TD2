@@ -2,9 +2,9 @@
 
 ## Funcionamiento general
 
-El equipo final funciona como un sistema completo: al conectar el USB del ST-LINK arranca en el monitor, mide, dibuja un latido por segundo con el panel actualizado, responde al teclado y al menú, graba en la microSD y envía todo a la PC. El montaje sobre el shield se probó con el mismo firmware y se comportó igual: pantalla, teclado, microSD y conexión con la interfaz de PC. El recorrido completo está filmado en los videos del capítulo {sec:videos}. En la demostración del 15/12/2026 el monitor y la interfaz mostraron FC de 65 a 67 lpm, R-R de 896 a 912 ms, QRS de 54 a 60 ms y onda R de 1,2 mV, con estado OK y ritmo REGULAR, sin líneas con error ni bloques perdidos en la recepción ({fig:guivideo}).
+El equipo final funciona como un sistema completo: al conectar el USB del ST-LINK arranca en el monitor, mide, dibuja un latido por segundo con el panel actualizado, responde al teclado y al menú, graba en la microSD y envía todo a la PC. El montaje sobre el shield se probó con el mismo firmware y se comportó igual: pantalla, teclado, microSD y conexión con la interfaz de PC. El recorrido completo está filmado en los videos del capítulo {sec:videos}. En la demostración del 15/12/2026 el monitor y la interfaz mostraron FC de 65 a 67 lpm, R-R de 896 a 912 ms, QRS de 54 a 60 ms y onda R de 1,2 mV, con estado OK y ritmo REGULAR, sin líneas con error ni bloques perdidos en la recepción ({fig:guivideo}). Después de pasar la comunicación a USB HID se repitió la prueba, el 31/12/2026: en 2 minutos llegaron los 1200 bloques esperados, en 3184 reportes, sin reportes perdidos ni líneas con error ({fig:guidemo}).
 
-!fig guivideo | figs/gui_video.png | Interfaz de PC conectada al equipo durante la demostración (cuadros del video): a) señal limpia, b) ruido de alta frecuencia detectado como RUIDO, c) deriva de línea de base por movimiento, con la FC todavía válida. | 16.5
+!fig guivideo | figs/gui_video.png | Interfaz de PC conectada al equipo durante la demostración del 15/12/2026, todavía por puerto COM (cuadros del video): a) señal limpia, b) ruido de alta frecuencia detectado como RUIDO, c) deriva de línea de base por movimiento, con la FC todavía válida. | 16.5
 
 ## Prueba con electrodos nuevos
 
@@ -90,7 +90,7 @@ La {tab:cumpl} compara el anteproyecto (firmado el 04/05/2026) con lo realizado;
 | Comunicación serie intraplaca: pantalla por SPI con DMA | Modificado | La pantalla conseguida es paralela (8080, optimizada con BSRR); la comunicación serie intraplaca se cumple con SPI1 hacia la microSD y USART2 hacia el ST-LINK |
 | Display gráfico TFT 2,4" ILI9341 240 × 320 | Cumplido | Trazo en modo latido, FC y estado de electrodos y USB |
 | Teclado 1×4: encender/apagar, pausa, play, menú | Cumplido y ampliado | Teclas soft y menú con ganancia, filtro, grabación, alarmas y diagnóstico |
-| USB CDC con la PC (puerto COM virtual) en tiempo real | Cumplido | Protocolo de texto e interfaz gráfica en Python |
+| USB CDC con la PC (puerto COM virtual) en tiempo real | Modificado | Funcionó con CDC y, a pedido de la cátedra, se pasó a USB HID (sin puerto COM). Protocolo de texto e interfaz gráfica en Python |
 | Transmitir las muestras guardadas en la memoria del módulo de pantalla | Cumplido | Registro continuo en la microSD del shield; los archivos se abren en el visor de la interfaz |
 | Baseboard para interconectar módulos y reducir ruido | Cumplido | Shield de una cara diseñado en KiCad y fabricado por el grupo; reemplaza el cableado. El ruido observado se debía al contacto de los electrodos y no al cableado |
 | Gabinete plástico con ventana y conectores | Diseñado | Gabinete de dos piezas en FreeCAD para impresión 3D; falta la abertura del mini-USB del ST-LINK (sección {sec:gabinete}) |
@@ -161,7 +161,7 @@ La {fig:mercado} compara el costo del prototipo con productos comerciales que re
 
 # Cronograma {#cronograma}
 
-La {fig:gantt} resume las etapas del proyecto. El desarrollo se concentró entre agosto y diciembre: primero la base (CubeMX, FreeRTOS, pantalla), luego la adquisición y los filtros, la microSD y el detector, y al final el teclado con el menú, el USB con la interfaz de PC y la documentación.
+La {fig:gantt} resume las etapas del proyecto. El desarrollo se concentró entre agosto y diciembre: primero la base (CubeMX, FreeRTOS, pantalla), luego la adquisición y los filtros, la microSD y el detector, y al final el teclado con el menú, el USB con la interfaz de PC y la documentación. El cambio de CDC a HID se hizo en la última semana de diciembre.
 
 !fig gantt | figs/gantt.png | Cronograma real del proyecto. | 16
 
@@ -179,13 +179,13 @@ La {tab:probs} resume los problemas más importantes del desarrollo, agrupados p
 | FC falsa: ondas T contadas, latidos perdidos al respirar, FC con ruido | Umbral simple y sin evaluar la calidad de la señal | Pan-Tompkins + Hamilton-Tompkins con umbral en amplitud, *searchback* e índice de calidad |
 | «Basura» en la pantalla | La tarea de pantalla no llegaba a tiempo (HAL bit por bit) | Bus con tablas BSRR, panel con caché y detección de huecos |
 | FatFs no reconocía la tarjeta; SD de 64 GB sin FAT32 | Error en la plantilla de `user_diskio.c`; límite de formato de Windows | `USER_status` devuelve el estado real; partición FAT32 de 32 GB |
-| Datos corruptos por USB | `CDC_Transmit_FS` no copia el buffer | Doble buffer |
+| Datos corruptos por USB | La función de envío USB no copia el buffer | Doble buffer |
 | La PC no detectaba el USB del shield | Huella de la ficha USB con pines cruzados y J8 corrido un paso | Ficha USB hembra cableada a D+, D− y GND; corregir la huella en la versión 2 |
 | «Ruido» con el electrodo bien pegado | Electrodos reutilizados: contacto intermitente | Electrodos nuevos, piel limpia y cables sujetos (capítulo {sec:ruido}) |
 
 # Videos de demostración {#videos}
 
-Los siguientes videos muestran el equipo funcionando. Los videos 1 a 4 corresponden a la versión con módulos cableados y el 5 al montaje sobre el shield ({tab:videos}).
+Los siguientes videos muestran el equipo funcionando. Los videos 1 a 4 corresponden a la versión con módulos cableados y el 5 al montaje sobre el shield ({tab:videos}). En todos la PC se conecta por puerto COM, porque son anteriores al cambio a HID.
 
 !tab videos | Videos del proyecto, publicados en YouTube. | 0.5,2.1,1.0,3.0,2.1
 | N.º | Título | Duración | Contenido | Enlace |
@@ -295,3 +295,5 @@ Las principales lecciones fueron:
 [39] MacRumors, Apple Watch buyer's guide, consultado 12/2026. [macrumors.com](https://www.macrumors.com/roundup/apple-watch/)
 
 [40] Dólar Histórico, cotización del dólar Banco Nación, diciembre de 2026. [dolarhistorico.com](https://dolarhistorico.com/dolar-banco-nacion/mes/diciembre-2026)
+
+[41] USB Implementers Forum, "Device Class Definition for Human Interface Devices (HID)," versión 1.11, 2001. [usb.org/hid](https://www.usb.org/hid)

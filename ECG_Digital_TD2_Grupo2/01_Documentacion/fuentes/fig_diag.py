@@ -137,6 +137,7 @@ tareas = [
     ("Teclado 1×4 y menú", "2026-10-06", "2026-10-20", "#BF8F00"),
     ("USB CDC, reloj HSE e interfaz de PC", "2026-11-23", "2026-12-15", "#C00000"),
     ("Visor de la SD, videos y documentación", "2026-12-13", "2026-12-20", "#548235"),
+    ("Cambio de USB CDC a HID", "2026-12-27", "2026-12-31", "#C00000"),
 ]
 for k, (n, a, b, col) in enumerate(tareas[::-1]):
     a = dt.date.fromisoformat(a); b = dt.date.fromisoformat(b)

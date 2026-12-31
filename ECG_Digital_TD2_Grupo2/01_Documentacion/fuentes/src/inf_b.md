@@ -281,13 +281,23 @@ Las 25 filas de cada bloque se arman en RAM y se escriben con **un solo `f_write
 
 # Comunicación USB con la PC {#usb}
 
-## USB CDC: un puerto serie virtual
+## USB HID: reportes de 64 bytes
 
-El STM32F446 tiene un controlador **USB OTG Full Speed** (12 Mbit/s). Se configuró como dispositivo de clase **CDC** (*Communications Device Class*): la PC lo ve como un puerto serie («Dispositivo serie USB (COMx)») sin instalar drivers, con VID 0483 y PID 5740 de STMicroelectronics y el nombre de producto «ECG TD2 UTN FRBA». CubeMX genera la pila USB (middleware de ST); el código propio está en `ecg_usb.c` y en los bloques USER CODE de `usbd_cdc_if.c`.
+El STM32F446 tiene un controlador **USB OTG Full Speed** (12 Mbit/s). Se configuró como dispositivo de clase **HID** (*Human Interface Device*), la misma de los teclados y mouses, pero con un formato de datos propio (*Custom HID*). La PC lo reconoce con el driver que ya trae el sistema operativo, no crea un puerto COM y no lo toma como teclado: lo deja libre para la interfaz de PC. Usa el VID 0483 y el PID 5750 de STMicroelectronics y el nombre de producto «ECG TD2 UTN FRBA». CubeMX genera la pila USB (middleware de ST); el código propio está en `ecg_usb.c` y en los bloques USER CODE de `usbd_custom_hid_if.c`.
+
+En HID los datos viajan en **reportes** de tamaño fijo, definidos por un descriptor que la PC lee al conectar el equipo [41]. Se eligieron 64 bytes, el máximo en Full Speed, y la PC consulta al equipo cada 1 ms. El texto a enviar se reparte en reportes numerados ({tab:reporte}).
+
+!tab reporte | Contenido de cada reporte HID. | 1,5.6
+| Byte | Contenido |
+| 0 | Cantidad de bytes de texto válidos (1 a 62) |
+| 1 | Número de reporte, de 0 a 255 y vuelta a empezar. Si falta alguno, la PC descarta la línea cortada |
+| 2 a 63 | Texto del protocolo; los bytes que sobran van en cero |
+
+La primera versión usaba la clase CDC (puerto COM virtual). A pedido de la cátedra se pasó a HID; el protocolo de texto quedó igual.
 
 ## Protocolo
 
-Cada 100 ms el equipo envía un bloque de líneas de texto ASCII, fácil de leer con cualquier terminal y de depurar ({tab:proto}). El texto ocupa unos 3,5 KB/s, nada frente a la capacidad del USB FS.
+Cada 100 ms el equipo envía un bloque de líneas de texto ASCII, fácil de leer y de depurar ({tab:proto}). Cada bloque ocupa de 2 a 4 reportes: unos 1,7 KB/s medidos, contra los 64 KB/s que admite el enlace.
 
 !tab proto | Líneas del protocolo USB (una por renglón, terminadas en \n). | 0.6,3,3.4
 | Tipo | Formato | Contenido |
@@ -298,32 +308,32 @@ Cada 100 ms el equipo envía un bloque de líneas de texto ASCII, fácil de leer
 
 ## Tarea USB
 
-La tarea USB (prioridad 20) recibe del DSP el mismo bloque que la pantalla, por su propio StreamBuffer. Si no hay PC conectada, descarta los bloques sin trabajar. Como `CDC_Transmit_FS` no copia los datos, se usan **dos buffers alternados**: mientras uno se transmite, se arma el siguiente en el otro. Si la PC no lee durante 20 ms, el bloque se descarta y se cuenta, de modo que una PC lenta nunca frena al equipo.
+La tarea USB (prioridad 20) recibe del DSP el mismo bloque que la pantalla, por su propio StreamBuffer. Si no hay PC conectada, descarta los bloques sin trabajar. Cada reporte espera a que la PC haya leído el anterior. Como la pila USB no copia los datos, se usan **dos buffers alternados**: mientras un reporte se transmite, el siguiente se arma en el otro. Si la PC no lee durante 20 ms, el bloque se descarta y se cuenta, de modo que una PC lenta nunca frena al equipo.
 
-!src usbtask | Core/Src/ecg_usb.c | L173-L199 | Envío con doble buffer y descarte si la PC no lee (ECG_USB_Task).
+!src usbtask | Core/Src/ecg_usb.c | L154-L186 | Reparto del texto en reportes, con doble buffer y descarte si la PC no lee (ECG_USB_Send).
 
 ## Conexión física
 
-D+ y D− llegan a CN10-12 y CN10-14 por un cable cortado (versión cableada) o por la ficha USB del shield (sección {sec:usbpc}). La conexión se detecta por el estado del protocolo (dispositivo configurado por la PC) y el encabezado de la pantalla muestra USB cuando la PC abrió el puerto.
+D+ y D− llegan a CN10-12 y CN10-14 por un cable cortado (versión cableada) o por la ficha USB del shield (sección {sec:usbpc}). La conexión se detecta por el estado del protocolo (dispositivo configurado por la PC) y el encabezado de la pantalla muestra USB en ese caso.
 
 # Interfaz gráfica de PC {#gui}
 
 ## Objetivo y tecnología
 
-La interfaz `ecg_monitor_usb.py` está escrita en **Python 3** con Tkinter (ventana), Matplotlib (gráficos), NumPy y pySerial. Un solo programa sirve para dos usos:
+La interfaz `ecg_monitor_usb.py` está escrita en **Python 3** con Tkinter (ventana), Matplotlib (gráficos), NumPy e hidapi (lectura del USB). Un solo programa sirve para dos usos:
 
 - **En vivo:** recibe el protocolo USB y muestra los últimos 5 s de ECG sobre papel de ECG, con los latidos marcados y el mismo panel que el equipo. Puede grabar lo recibido en un CSV en la PC.
 - **Visor de archivos:** abre los registros de la microSD (`ECG_nnnn.CSV`) o de la PC, con reproducción, saltos de 5 s, velocidad, navegación entre eventos y una tendencia de la FC de todo el registro en la que un clic lleva a ese momento.
 
 Además tiene un modo **demo** que simula el envío USB con un registro real, para mostrar la interfaz sin la placa.
 
-!fig guidemo | figs/gui_demo.png | Interfaz de PC en modo en vivo (demo con el registro real ECG_0003): ECG con las ondas R marcadas y panel de parámetros. | 16
+!fig guidemo | figs/gui_vivo.png | Interfaz de PC conectada al equipo por USB HID: ECG en vivo con las ondas R marcadas y panel de parámetros. | 16
 
-!fig guiarch | figs/gui_archivo.png | Visor de registros: el mismo archivo grabado en la microSD, con controles de reproducción y la tendencia de FC de toda la sesión (la línea blanca es la posición actual). | 16
+!fig guiarch | figs/gui_archivo.png | Visor de registros: la sesión ECG_0003 grabada en la microSD, con controles de reproducción y la tendencia de FC de toda la sesión (la línea blanca es la posición actual). | 16
 
 ## Funcionamiento
 
-Un hilo lee el puerto serie y separa las líneas; el hilo de la ventana actualiza el gráfico 10 veces por segundo. Cada línea se valida (tipo, cantidad de campos, índice consecutivo): las líneas con error y los bloques perdidos se cuentan y se muestran abajo a la derecha, y deben quedar en 0. El resumen de un archivo incluye duración, eventos, FC media/mínima/máxima, porcentaje de señal confiable, cantidad de latidos y un índice de ruido. La instalación y el uso paso a paso están en el **Manual de usuario**.
+Un hilo lee los reportes HID, los une y separa las líneas; el hilo de la ventana actualiza el gráfico 10 veces por segundo. Cada línea se valida (tipo, cantidad de campos, índice consecutivo): las líneas con error y los bloques perdidos se cuentan y se muestran abajo a la derecha, y deben quedar en 0. El resumen de un archivo incluye duración, eventos, FC media/mínima/máxima, porcentaje de señal confiable, cantidad de latidos y un índice de ruido. La instalación y el uso paso a paso están en el **Manual de usuario**.
 
 # Sistema operativo de tiempo real {#rtos}
 
@@ -362,8 +372,8 @@ Solo las interrupciones con prioridad numérica ≥ 5 (`configLIBRARY_MAX_SYSCAL
 
 !tab memoria | Uso de memoria del firmware final. | 2.2,1.4,1.6,3.4
 | Recurso | Usado | Disponible | Detalle |
-| Flash | 114 KB | 512 KB (22 %) | HAL, FreeRTOS, FatFs, CMSIS-DSP, pila USB y fuentes |
-| RAM estática | 59 KB | 128 KB (46 %) | Incluye el heap de FreeRTOS (32 KB) |
+| Flash | 113 KB | 512 KB (22 %) | HAL, FreeRTOS, FatFs, CMSIS-DSP, pila USB y fuentes |
+| RAM estática | 54 KB | 128 KB (42 %) | Incluye el heap de FreeRTOS (32 KB) |
 | Heap de FreeRTOS (heap_4) | ≈ 14 KB | 32 KB | Pilas de las tareas, buffers y semáforos; DIAGNÓSTICO muestra 18 KB libres |
 
 `configCHECK_FOR_STACK_OVERFLOW = 2` hace que FreeRTOS verifique en cada cambio de contexto que ninguna tarea haya escrito más allá de su pila; así se detectó que `sprintf` con números de punto flotante necesitaba más pila en la tarea de registro.
@@ -383,6 +393,6 @@ Todo el código propio está en módulos con un archivo `.c` y su `.h`, document
 | ecg_menu.c / .h | Máquina de estados del menú y configuración |
 | ecg_logger.c / .h | Tarea de registro en la microSD |
 | sd_spi.c / .h, user_diskio.c | Driver de la SD en modo SPI y enlace con FatFs |
-| ecg_usb.c / .h, usbd_cdc_if.c | Tarea USB y protocolo |
+| ecg_usb.c / .h, usbd_custom_hid_if.c | Tarea USB y protocolo |
 | ecg_clock.c / .h | Respaldo HSE → HSI del reloj |
 | ecg_config.h | Frecuencias, tamaños, prioridades y pilas |

@@ -35,6 +35,10 @@
 #include "stm32f4xx_hal.h"
 
 /* USER CODE BEGIN INCLUDE */
+/* Endpoints HID de 64 bytes, el maximo de una transferencia de interrupcion en
+   Full Speed. Sin estas lineas usbd_customhid.h toma 2 bytes por defecto. */
+#define CUSTOM_HID_EPIN_SIZE      0x40U
+#define CUSTOM_HID_EPOUT_SIZE     0x40U
 
 /* USER CODE END INCLUDE */
 
@@ -74,6 +78,12 @@
 #define USBD_LPM_ENABLED     1U
 /*---------- -----------*/
 #define USBD_SELF_POWERED     1U
+/*---------- -----------*/
+#define USBD_CUSTOMHID_OUTREPORT_BUF_SIZE     64U
+/*---------- -----------*/
+#define USBD_CUSTOM_HID_REPORT_DESC_SIZE     25U
+/*---------- -----------*/
+#define CUSTOM_HID_FS_BINTERVAL     0x1U
 
 /****************************************/
 /* #define for FS and HS identification */

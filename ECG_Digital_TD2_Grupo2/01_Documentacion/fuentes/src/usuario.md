@@ -178,12 +178,12 @@ Muestra el estado interno del equipo; sirve sobre todo al servicio técnico. Los
 
 ## Ver el ECG en vivo
 
-1. Con el equipo encendido por el mini-USB, conecte la **ficha USB del equipo** (o el cable USB de datos, en el armado con cables) a la computadora. Windows lo reconoce solo como «Dispositivo serie USB (COMx)».
+1. Con el equipo encendido por el mini-USB, conecte la **ficha USB del equipo** (o el cable USB de datos, en el armado con cables) a la computadora. Windows lo reconoce solo, sin instalar drivers.
 2. Ejecute `python ecg_monitor_usb.py`.
-3. En **Puerto** aparece primero **ECG TD2 (USB)**; pulse **Conectar**.
+3. En **Equipo** aparece **ECG TD2 UTN FRBA**; pulse **Conectar**. Si no aparece, pulse ↻.
 4. **Grabar CSV** guarda lo recibido en la carpeta `registros_pc`. La casilla **Invertir** da vuelta el trazo si los electrodos rojo y amarillo quedaron intercambiados.
 
-!fig guivivo | figs/gui_demo.png | Interfaz de PC en vivo: ECG de los últimos 5 s con los latidos marcados y el mismo panel que el equipo. | 16
+!fig guivivo | figs/gui_vivo.png | Interfaz de PC en vivo: ECG de los últimos 5 s con los latidos marcados y el mismo panel que el equipo. | 16
 
 Abajo a la derecha se cuentan las líneas recibidas, con error y los bloques perdidos: los dos últimos deben quedar en 0.
 

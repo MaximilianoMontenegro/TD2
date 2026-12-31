@@ -4,15 +4,26 @@
  * @brief   Envio del ECG y de los parametros a la PC por USB (etapa ACTIVAR).
  *
  * @details El USB OTG FS del micro (PA11 = D-, PA12 = D+) funciona como
- *          dispositivo CDC (clase de comunicaciones, "puerto COM virtual"):
- *          Windows lo reconoce sin drivers como "Dispositivo serie USB
- *          (COMx)" con VID 0483 / PID 5740 (ST). La pila USB es la de ST
- *          (STM32_USB_Device_Library) generada por CubeMX; este modulo solo
- *          usa CDC_Transmit_FS() de USB_DEVICE/App/usbd_cdc_if.c.
+ *          dispositivo HID (Human Interface Device) definido por el
+ *          fabricante: Windows lo reconoce sin drivers y sin crear un puerto
+ *          COM, con VID 0483 / PID 5750 (ST). La pila USB es la de ST
+ *          (STM32_USB_Device_Library, clase CustomHID) generada por CubeMX;
+ *          el descriptor de reporte esta en
+ *          USB_DEVICE/App/usbd_custom_hid_if.c y este modulo solo usa
+ *          USBD_CUSTOM_HID_SendReport().
  *
- *          Protocolo: texto ASCII, una linea por mensaje, campos separados
- *          por comas y terminada en CR LF (se puede ver con cualquier
- *          terminal serie). Cada 100 ms (un bloque de procesamiento) llegan:
+ *          Reporte (64 bytes, la PC consulta el endpoint cada 1 ms):
+ *          @verbatim
+ *          byte 0      cantidad de bytes de texto validos (1 a 62)
+ *          byte 1      numero de reporte (0 a 255, ciclico): si salta, se
+ *                      perdio un reporte y la linea en curso se descarta
+ *          bytes 2-63  texto; lo que sobra va en cero
+ *          @endverbatim
+ *
+ *          Protocolo: el texto de los reportes consecutivos forma lineas
+ *          ASCII, una por mensaje, con campos separados por comas y
+ *          terminadas en CR LF. Cada 100 ms (un bloque de procesamiento)
+ *          llegan, en 3 a 6 reportes:
  *          @verbatim
  *          E,<base>,<v0>,<v1>,...,<v24>
  *              25 muestras de ECG filtrado (counts, 250 Hz; 1365 counts = 1 mV).
@@ -30,7 +41,7 @@
  *              Identificacion, cada 2 s: la PC sabe que equipo es y su escala.
  *          @endverbatim
  *          Solo se transmite mientras la PC tiene el USB configurado. Si la
- *          PC no lee (puerto cerrado), el mensaje se descarta a los 20 ms:
+ *          PC no lee, el mensaje se descarta a los 20 ms:
  *          el USB nunca frena la adquisicion, la pantalla ni la SD.
  *
  * @author  Grupo TD II - UTN FRBA
@@ -43,6 +54,10 @@
 
 /** Version del protocolo (campo 3 de la linea I). */
 #define ECG_USB_PROTO_VERSION   1u
+
+/** Tamano del reporte HID (maximo de USB Full Speed) y texto que lleva. */
+#define ECG_USB_REPORT_LEN     64u
+#define ECG_USB_REPORT_DATA    (ECG_USB_REPORT_LEN - 2u)
 
 /**
  * @brief  Crea el StreamBuffer por el que llegan los bloques de la tarea DSP.

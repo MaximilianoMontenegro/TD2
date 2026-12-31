@@ -2,7 +2,7 @@
 
 Proyecto integrador de **Técnicas Digitales II** — UTN FRBA, curso R4001, 2026. Grupo 2: Facundo Costarelli, Christian Butkus y Maximiliano Montenegro.
 
-Monitor de electrocardiograma de una derivación basado en la placa **NUCLEO-F446RE** (STM32F446RE) y el front-end analógico **AD8232**. El firmware corre sobre **FreeRTOS**, filtra la señal con **CMSIS-DSP**, detecta los latidos (Pan-Tompkins + Hamilton-Tompkins con índice de calidad de señal), muestra el ECG en una pantalla TFT ILI9341 de 2,4", se maneja con un teclado de 4 teclas, graba en una tarjeta **microSD** y envía los datos a una PC por **USB CDC**, donde una interfaz en Python muestra el ECG en vivo.
+Monitor de electrocardiograma de una derivación basado en la placa **NUCLEO-F446RE** (STM32F446RE) y el front-end analógico **AD8232**. El firmware corre sobre **FreeRTOS**, filtra la señal con **CMSIS-DSP**, detecta los latidos (Pan-Tompkins + Hamilton-Tompkins con índice de calidad de señal), muestra el ECG en una pantalla TFT ILI9341 de 2,4", se maneja con un teclado de 4 teclas, graba en una tarjeta **microSD** y envía los datos a una PC por **USB HID** (sin puerto COM ni drivers), donde una interfaz en Python muestra el ECG en vivo.
 
 El hardware existe en dos montajes con el mismo firmware: los módulos interconectados con cables y los mismos módulos sobre un **shield de interconexión** propio (PCB de una cara diseñada en KiCad). También se diseñó un gabinete para impresión 3D.
 
@@ -12,7 +12,7 @@ El hardware existe en dos montajes con el mismo firmware: los módulos intercone
 
 | Carpeta | Contenido |
 |---|---|
-| `01_Documentacion` | Informe final, anexo de código y manuales de ingeniería, reparaciones y usuario (PDF y Word). En `fuentes` están los textos y scripts con los que se generan. |
+| `01_Documentacion` | Informe final, anexo de código, manuales de ingeniería, reparaciones y usuario, y un resumen de todos para imprimir (PDF y Word). En `fuentes` están los textos y scripts con los que se generan. |
 | `02_Firmware` | Proyecto de STM32CubeIDE 1.19 (`.ioc` de CubeMX incluido). En `binario` está el `.elf` compilado. |
 | `03_Software_PC` | `interfaz_usb`: interfaz gráfica en Python (ECG en vivo por USB y visor de registros de la microSD). `analisis_python`: scripts de análisis y validación del detector. |
 | `04_Hardware` | Shield de interconexión (archivo de KiCad y vistas), gabinete (FreeCAD y STL) y esquemas de conexionado. |
@@ -28,6 +28,8 @@ El hardware existe en dos montajes con el mismo firmware: los módulos intercone
 | 3 | Insumos y preparación | 2:07 | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
 | 4 | Colocación de los electrodos | 1:19 | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
 | 5 | Equipo montado sobre el shield | 0:38 | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
+
+En estos videos la PC se conecta por puerto COM (USB CDC). Después, a pedido de la cátedra, la comunicación se pasó a USB HID.
 
 El video 2 se recomprimió para quedar por debajo del límite de 100 MB por archivo de GitHub; la versión de calidad completa es la de YouTube. Los videos en inglés están solo en esta carpeta.
 

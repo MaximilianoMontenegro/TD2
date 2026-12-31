@@ -6,6 +6,7 @@
 *.su
 *.map
 *.list
+!02_Firmware/binario/*.elf
 
 # Python
 __pycache__/

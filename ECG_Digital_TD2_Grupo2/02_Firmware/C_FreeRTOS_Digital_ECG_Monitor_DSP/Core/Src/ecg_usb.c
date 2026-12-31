@@ -1,12 +1,13 @@
 /**
  ******************************************************************************
  * @file    ecg_usb.c
- * @brief   Tarea de transmision a la PC por USB CDC (ver ecg_usb.h).
+ * @brief   Tarea de transmision a la PC por USB HID (ver ecg_usb.h).
  *
- * @details Doble buffer: CDC_Transmit_FS() no copia los datos, los envia
- *          desde el buffer recibido mientras la PC los va leyendo de a
- *          paquetes de 64 bytes. Por eso se arma el mensaje siguiente en el
- *          OTRO buffer, y solo se alterna cuando un envio fue aceptado.
+ * @details El texto de cada bloque se reparte en reportes HID de 64 bytes.
+ *          Doble buffer: USBD_CUSTOM_HID_SendReport() no copia los datos, los
+ *          envia desde el buffer recibido cuando la PC consulta el endpoint.
+ *          Por eso el reporte siguiente se arma en el OTRO buffer, y solo se
+ *          alterna cuando un envio fue aceptado.
  *
  *          No usa sprintf (no es reentrante en newlib y ya lo usa la tarea
  *          de registro): los numeros se convierten a texto a mano.
@@ -19,17 +20,18 @@
 #include "ecg_dsp.h"
 #include "ecg_menu.h"
 #include "ecg_logger.h"
-#include "usbd_cdc_if.h"
+#include "usbd_customhid.h"
 #include "FreeRTOS.h"
 #include "stream_buffer.h"
 #include "task.h"
+#include <string.h>
 
 /* ---------------------------------------------------------------------------
  * Configuracion
  * ------------------------------------------------------------------------- */
 #define USB_QUEUE_MSGS      8u     /**< Capacidad de la cola en bloques (800 ms). */
 #define USB_BUF_LEN       400u     /**< Peor caso de un mensaje: ~330 caracteres. */
-#define USB_TX_TIMEOUT_MS  20u     /**< Espera maxima a que la PC lea el anterior. */
+#define USB_TX_TIMEOUT_MS  20u     /**< Espera maxima a que la PC lea un reporte. */
 #define USB_ID_EVERY       20u     /**< Linea I cada 20 bloques = 2 s.            */
 #define USB_WAIT_MS       500u     /**< Espera maxima de un bloque.               */
 
@@ -139,14 +141,58 @@ static uint16_t ECG_USB_Format(char *w, const ecg_msg_t *m, uint8_t with_id,
 }
 
 /**
+ * @brief  Envia un texto a la PC repartido en reportes HID.
+ *
+ * Cada reporte espera a que la PC haya leido el anterior: se reintenta cada
+ * 1 ms hasta USB_TX_TIMEOUT_MS. El numero de reporte avanza aunque el envio
+ * falle, asi la PC detecta el corte y descarta la linea incompleta.
+ *
+ * @param  txt  Texto a enviar (se copia al reporte).
+ * @param  len  Cantidad de bytes.
+ * @return 1 si se enviaron todos los reportes, 0 si la PC no los lee.
+ */
+static uint8_t ECG_USB_Send(const char *txt, uint16_t len)
+{
+    static uint8_t rep[2][ECG_USB_REPORT_LEN];
+    static uint8_t cur = 0u;           /* buffer libre para armar el reporte */
+    static uint8_t seq = 0u;           /* numero de reporte (0..255, ciclico) */
+
+    while (len != 0u)
+    {
+        uint8_t *r = rep[cur];
+        uint16_t n = (len > ECG_USB_REPORT_DATA) ? ECG_USB_REPORT_DATA : len;
+
+        r[0] = (uint8_t)n;
+        r[1] = seq++;
+        (void)memcpy(&r[2], txt, n);
+        (void)memset(&r[2u + n], 0, ECG_USB_REPORT_DATA - n);
+
+        TickType_t t0 = xTaskGetTickCount();
+        uint8_t    st = USBD_BUSY;
+        while ((ECG_USB_Connected() != 0u) &&
+               ((xTaskGetTickCount() - t0) < pdMS_TO_TICKS(USB_TX_TIMEOUT_MS)))
+        {
+            st = USBD_CUSTOM_HID_SendReport(&hUsbDeviceFS, r, ECG_USB_REPORT_LEN);
+            if (st == USBD_OK) { break; }
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+        if (st != USBD_OK) { return 0u; }
+
+        cur ^= 1u;                     /* el enviado queda "en vuelo"; se usa el otro */
+        txt += n;
+        len -= n;
+    }
+    return 1u;
+}
+
+/**
  * @brief  Cuerpo de la tarea USB (no retorna).
  * @param  argument  No usado.
  */
 static void ECG_USB_Task(void *argument)
 {
-    static char      buf[2][USB_BUF_LEN];
+    static char      buf[USB_BUF_LEN];
     static ecg_msg_t msg;
-    uint8_t  cur = 0u;                 /* buffer libre para armar el proximo mensaje */
     uint32_t nblk = 0u;
     uint32_t seen_seq = ecg_beat_seq;
     (void)argument;
@@ -172,31 +218,12 @@ static void ECG_USB_Task(void *argument)
 
         if (ECG_USB_Connected() == 0u) { nblk = 0u; continue; }   /* sin PC: nada que hacer */
 
-        uint16_t len = ECG_USB_Format(buf[cur], &msg, (uint8_t)((nblk % USB_ID_EVERY) == 0u),
+        uint16_t len = ECG_USB_Format(buf, &msg, (uint8_t)((nblk % USB_ID_EVERY) == 0u),
                                       beat, r_abs);
         nblk++;
 
-        /* Envio: si el anterior todavia se esta transmitiendo, se reintenta
-           cada 1 ms hasta USB_TX_TIMEOUT_MS. */
-        TickType_t t0 = xTaskGetTickCount();
-        uint8_t    r  = USBD_BUSY;
-        while ((ECG_USB_Connected() != 0u) &&
-               ((xTaskGetTickCount() - t0) < pdMS_TO_TICKS(USB_TX_TIMEOUT_MS)))
-        {
-            r = CDC_Transmit_FS((uint8_t *)buf[cur], len);
-            if (r == USBD_OK) { break; }
-            vTaskDelay(pdMS_TO_TICKS(1));
-        }
-
-        if (r == USBD_OK)
-        {
-            cur ^= 1u;                    /* el enviado queda "en vuelo"; se usa el otro */
-            usb_tx_blocks++;
-        }
-        else
-        {
-            usb_drop_count++;             /* PC sin leer: se descarta este bloque */
-        }
+        if (ECG_USB_Send(buf, len) != 0u) { usb_tx_blocks++; }
+        else                              { usb_drop_count++; }   /* PC sin leer: se descarta */
     }
 }
 
@@ -227,7 +254,7 @@ void ECG_USB_Push(const ecg_msg_t *msg)
 uint8_t ECG_USB_Connected(void)
 {
     /* CONFIGURED = la PC termino de enumerar el dispositivo. pClassData se
-       crea en ese momento: sin el, CDC_Transmit_FS() no se puede llamar. */
+       crea en ese momento: sin el, no se pueden enviar reportes. */
     return ((hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED) &&
             (hUsbDeviceFS.pClassData != NULL)) ? 1u : 0u;
 }

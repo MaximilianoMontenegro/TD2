@@ -20,7 +20,7 @@ Este anexo acompaña al informe final y describe el código fuente del proyecto:
 | Core/Src/ecg_clock.c | Respaldo del reloj HSE → HSI |
 | Core/Src/main.c | Generado por CubeMX; el código propio está en los bloques USER CODE |
 | FATFS/Target/user_diskio.c | Enlace entre FatFs y el driver sd_spi.c |
-| USB_DEVICE/App/usbd_desc.c, usbd_cdc_if.c | Descriptores USB (nombre del producto) y la interfaz CDC generada |
+| USB_DEVICE/App/usbd_desc.c, usbd_custom_hid_if.c | Descriptores USB (nombre del producto) y descriptor de reporte HID |
 | Drivers/, Middlewares/ | HAL de ST, CMSIS, CMSIS-DSP, FreeRTOS, FatFs y pila USB (no se modifican) |
 | docs/interfaz_usb/ecg_monitor_usb.py | Interfaz gráfica de PC (Python) |
 | docs/analisis_python/ | Scripts de análisis y validación del detector en PC |
@@ -52,7 +52,7 @@ Define los parámetros que comparten todos los módulos. Cambiar la frecuencia d
 
 !src main2 | Core/Src/main.c | L151-L156 | Inicialización del AD8232 y de la pantalla antes de FreeRTOS (USER CODE 2).
 
-!src mainrtos | Core/Src/main.c | L174-L193 | Creación de buffers y tareas (USER CODE RTOS_QUEUES y RTOS_THREADS).
+!src mainrtos | Core/Src/main.c | L174-L194 | Creación de buffers y tareas (USER CODE RTOS_QUEUES y RTOS_THREADS).
 
 !src maindef | Core/Src/main.c | L558-L566 | La defaultTask inicia el USB y ejecuta la tarea de pantalla.
 
@@ -311,40 +311,47 @@ La tarea abre un archivo cuando el menú pide grabar y la medición está encend
 
 # Comunicación USB (ecg_usb.c)
 
-**Qué hace:** envía a la PC, por el puerto serie virtual USB CDC, las muestras, los latidos y los parámetros en líneas de texto.
+**Qué hace:** envía a la PC, por USB HID, las muestras, los latidos y los parámetros en líneas de texto repartidas en reportes de 64 bytes.
 
 !tab apiusb | Interfaz de ecg_usb.h. | 2.6,4
 | Función / variable | Descripción |
 | ECG_USB_CreateQueue() / ECG_USB_Start() | StreamBuffer de 8 mensajes y tarea (prioridad 20, pila 1,5 KB) |
 | ECG_USB_Push(msg) | Llamada por la tarea DSP; no bloquea |
-| ECG_USB_Connected() | 1 si la PC configuró el dispositivo (estado CONFIGURED y clase CDC activa) |
+| ECG_USB_Connected() | 1 si la PC configuró el dispositivo (estado CONFIGURED y clase HID activa) |
 | usb_tx_blocks, usb_drop_count | Bloques enviados y descartados porque la PC no leía |
 
 !src ufmt | Core/Src/ecg_usb.c | ECG_USB_Format | Armado de las líneas I, E, B y P sin printf (ecg_usb.c).
 
-!src utask | Core/Src/ecg_usb.c | ECG_USB_Task | Tarea USB con doble buffer (ecg_usb.c).
+!src usend | Core/Src/ecg_usb.c | ECG_USB_Send | Reparto del texto en reportes HID con doble buffer (ecg_usb.c).
+
+!src utask | Core/Src/ecg_usb.c | ECG_USB_Task | Tarea USB (ecg_usb.c).
 
 !src uconn | Core/Src/ecg_usb.c | ECG_USB_Connected | Detección de la PC conectada (ecg_usb.c).
 
-Las funciones `put_str`, `put_field` y `put_eol` escriben texto y enteros con signo directamente en el buffer. Como `CDC_Transmit_FS` envía desde el buffer original sin copiarlo, el mensaje siguiente se arma en el otro buffer. En `usbd_desc.c` se cambió el nombre del producto a «ECG TD2 UTN FRBA»; `usbd_cdc_if.c` se usa tal como lo genera CubeMX.
+Las funciones `put_str`, `put_field` y `put_eol` escriben texto y enteros con signo directamente en el buffer. Como `USBD_CUSTOM_HID_SendReport` envía desde el buffer original sin copiarlo, el reporte siguiente se arma en el otro buffer. El nombre del producto, «ECG TD2 UTN FRBA», y el PID 5750 están en `usbd_desc.c`. En `usbd_custom_hid_if.c` solo se agregó el descriptor de reporte, que le dice a la PC qué tamaño y qué significado tienen los datos.
+
+!src udesc | USB_DEVICE/App/usbd_custom_hid_if.c | L91-L112 | Descriptor de reporte HID (usbd_custom_hid_if.c).
 
 # Interfaz gráfica de PC (ecg_monitor_usb.py)
 
-**Qué hace:** muestra en vivo lo que envía el equipo y permite revisar los registros de la microSD o de la PC. Está escrita en Python 3 con Tkinter, Matplotlib, NumPy y pySerial (archivo `requirements.txt`).
+**Qué hace:** muestra en vivo lo que envía el equipo y permite revisar los registros de la microSD o de la PC. Está escrita en Python 3 con Tkinter, Matplotlib, NumPy e hidapi (archivo `requirements.txt`).
 
 !tab clases | Estructura del programa. | 2,4.6
 | Clase / función | Responsabilidad |
 | Protocolo | Interpreta las líneas I, E, B y P; guarda los últimos segundos en un arreglo; cuenta líneas con error y bloques perdidos (hueco = NaN) |
-| FuenteSerie | Hilo que lee líneas del puerto COM y las pone en una cola |
+| Reportes | Une los reportes HID en líneas completas; si falta un número de reporte, descarta la línea cortada |
+| FuenteHID | Hilo que lee los reportes del equipo y pone las líneas en una cola |
 | FuenteDemo | Hilo que simula el envío USB a partir de un registro real (modo demo) |
 | Registro | Carga un CSV completo (formatos de la microSD actuales y anteriores, y de la PC), calcula ondas R, parámetros por instante, tendencia de FC y el resumen |
 | Monitor | Ventana: barra de conexión y de archivo, gráfico de ECG, panel, tendencia; actualiza 10 veces por segundo con tick() |
-| puertos_disponibles(), carpeta_sd() | Ponen primero el puerto «ECG TD2» y la unidad con archivos ECG_*.CSV |
-| main() | Opciones de línea de comandos: --puerto, --archivo, --desde, --demo, --captura |
+| equipos_disponibles(), carpeta_sd() | Buscan el equipo HID «ECG TD2» y la unidad con archivos ECG_*.CSV |
+| main() | Opciones de línea de comandos: --conectar, --archivo, --desde, --demo, --captura |
 
-!src pyprot | docs/interfaz_usb/ecg_monitor_usb.py | L136-L181 | Interpretación de una línea del protocolo y manejo de bloques perdidos (Protocolo).
+!src pyprot | docs/interfaz_usb/ecg_monitor_usb.py | L141-L186 | Interpretación de una línea del protocolo y manejo de bloques perdidos (Protocolo).
 
-!src pyser | docs/interfaz_usb/ecg_monitor_usb.py | L362-L374 | Hilo de lectura del puerto serie (FuenteSerie.run).
+!src pyrep | docs/interfaz_usb/ecg_monitor_usb.py | L359-L376 | Unión de los reportes HID en líneas de texto (Reportes).
+
+!src pyser | docs/interfaz_usb/ecg_monitor_usb.py | L387-L405 | Hilo de lectura del equipo (FuenteHID.run).
 
 Los hilos de lectura nunca tocan la ventana: ponen lo recibido en una cola que `Monitor.tick()` vacía desde el hilo de Tkinter, la única forma segura de actualizar una interfaz Tk. El gráfico usa *blitting* de Matplotlib (se redibuja solo la línea y los marcadores sobre un fondo guardado) para sostener 10 cuadros por segundo.
 

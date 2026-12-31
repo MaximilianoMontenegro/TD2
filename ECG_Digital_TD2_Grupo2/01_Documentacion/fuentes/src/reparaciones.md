@@ -83,7 +83,7 @@ El lector microSD del shield se comunica por **SPI1** (SCK PA5, MISO PA6, MOSI P
 
 ## Comunicación: USB
 
-El USB del STM32 (PA11 D−, PA12 D+) funciona como puerto serie virtual (CDC): la PC lo ve como «Dispositivo serie USB» con VID 0483 y PID 5740. Necesita el reloj exacto de 48 MHz que se obtiene del HSE del ST-LINK. D+ y D− llegan a CN10-12 y CN10-14 por un cable cortado (montaje cableado) o por la ficha USB del shield y su conector J8; VBUS no se conecta.
+El USB del STM32 (PA11 D−, PA12 D+) funciona como dispositivo HID: en el Administrador de dispositivos aparece dentro de «Dispositivos de interfaz humana», con VID 0483 y PID 5750. No crea un puerto COM; el único COM que se ve es el del ST-LINK. Necesita el reloj exacto de 48 MHz que se obtiene del HSE del ST-LINK. D+ y D− llegan a CN10-12 y CN10-14 por un cable cortado (montaje cableado) o por la ficha USB del shield y su conector J8; VBUS no se conecta.
 
 ## Shield de interconexión
 

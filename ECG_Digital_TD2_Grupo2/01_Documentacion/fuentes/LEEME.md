@@ -33,4 +33,4 @@ python build.py src/informe.md out/Informe_final.docx src/meta_informe.json
 powershell -ExecutionPolicy Bypass -File ./word_pdf.ps1 out/Informe_final.docx
 ```
 
-Lo mismo para `anexo`, `ingenieria`, `reparaciones` y `usuario` (cada uno con su `meta_*.json`).
+Lo mismo para `anexo`, `ingenieria`, `reparaciones`, `usuario` y `resumen` (cada uno con su `meta_*.json`). El resumen (`src/resumen.md`) tiene la carátula, 5 páginas del informe y 2 de cada manual: si se agrega texto, verificar que cada parte siga en su cantidad de páginas.

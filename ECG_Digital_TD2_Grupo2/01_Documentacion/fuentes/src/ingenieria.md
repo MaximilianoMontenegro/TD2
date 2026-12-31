@@ -15,7 +15,7 @@ Este manual reúne la documentación técnica del **Monitor de ECG digital de un
 | Pantalla | TFT 2,4" 240 × 320 ILI9341, bus paralelo 8080 |
 | Interfaz de usuario | Teclado de membrana 1×4 con teclas soft y menú |
 | Registro | microSD FAT32 por SPI, CSV a 250 Hz, ≈ 25 MB por hora |
-| Comunicación con PC | USB 2.0 Full Speed, clase CDC (puerto COM virtual), interfaz en Python |
+| Comunicación con PC | USB 2.0 Full Speed, clase HID (sin drivers ni puerto COM), interfaz en Python |
 | Alimentación | 5 V USB, ≈ 150 – 250 mA (estimado) |
 | Sistema operativo | FreeRTOS (CMSIS-RTOS v2), 5 tareas de aplicación |
 | Uso de CPU | 1,6 % en el peor caso medido |
@@ -73,7 +73,7 @@ El firmware sigue el esquema Escrutar – Procesar – Activar sobre FreeRTOS [9
 | GPIO | Bus LCD (11 salidas), LO± (entradas pull-down), SDN, teclas (pull-up), CS SD | Control y estado |
 | SPI1 | Maestro, modo 0, 328 kHz / 10,5 MHz | microSD |
 | USART2 | 921600 baudios 8N1 | ECG al Serial Plotter por el ST-LINK |
-| USB OTG FS | Device, clase CDC | Comunicación con la PC |
+| USB OTG FS | Device, clase Custom HID | Comunicación con la PC |
 | DWT | Contador de ciclos | Medición del costo del DSP |
 | TIM4 | Base de tiempo de la HAL | (SysTick reservado a FreeRTOS) |
 
@@ -135,10 +135,12 @@ Además de las PCB de los módulos comerciales (Nucleo-64 MB1136 de 4 capas, mó
 | Enlace | Tipo | Velocidad | Detalle |
 | STM32 ↔ microSD | SPI (serie síncrona, intraplaca) | 328 kHz al iniciar, 10,5 MHz después | Modo 0, CS por software; comandos SD en modo SPI (CMD0, 8, 55/41, 58, 16, 17, 24) [7]; FatFs [8] |
 | STM32 → pantalla | Paralelo 8 bits tipo Intel 8080 | ≈ 2 a 4 MB/s (limitado por software) | Escrituras por BSRR con tablas precalculadas; WR ≥ 24 ns |
-| STM32 ↔ PC | USB 2.0 Full Speed, CDC ACM | 12 Mbit/s (se usan ≈ 3,5 KB/s) | Clase CDC [11]; protocolo de texto con líneas I, E, B y P |
+| STM32 ↔ PC | USB 2.0 Full Speed, HID | 12 Mbit/s (se usan ≈ 1,7 KB/s) | Reportes de 64 bytes, hasta uno por milisegundo [11]; adentro viaja texto con líneas I, E, B y P |
 | STM32 → ST-LINK | UART (USART2) | 921600 baudios | ECG en texto para el Serial Plotter |
 | ADC → memoria | DMA | 2000 muestras/s | Circular, doble buffer, sin CPU |
 | Entre tareas | Notificaciones, StreamBuffers, cola | — | Ver la sección {sec:rtos} |
+
+En cada reporte HID el byte 0 indica cuántos bytes de texto son válidos (1 a 62), el byte 1 es el número de reporte (0 a 255, cíclico) y los bytes 2 a 63 llevan el texto. Si falta un número, la PC descarta la línea cortada. El dispositivo se identifica con VID 0483, PID 5750 y el nombre «ECG TD2 UTN FRBA».
 
 !tab proto | Protocolo USB (texto ASCII, una línea por mensaje). | 0.6,3,3.4
 | Tipo | Formato | Contenido |
@@ -190,7 +192,7 @@ Además de las PCB de los módulos comerciales (Nucleo-64 MB1136 de 4 capas, mó
 
 ## Ancho de banda de las salidas
 
-- **USB:** por bloque ≈ 350 bytes (línea E de 25 muestras + P + B ocasional) → **≈ 3,5 KB/s**, menos del 0,3 % de los 12 Mbit/s.
+- **USB:** cada bloque (línea E de 25 muestras, P y B ocasional) ocupa de 2 a 4 reportes de 64 bytes. Medido: 26,5 reportes/s → **≈ 1,7 KB/s**, menos del 3 % de los 1000 reportes/s que admite el enlace.
 - **UART:** 25 muestras × ≈ 6 caracteres = 150 bytes por bloque → 1,5 KB/s; a 921600 baudios (92 KB/s) ocupa ≈ 1,6 ms por bloque.
 - **microSD:** 250 filas/s × ≈ 27 bytes ≈ **6,8 KB/s ≈ 25 MB por hora**: una tarjeta de 32 GB guarda más de 1000 horas.
 - **Pantalla:** un latido son 240 columnas × 148 píxeles × 2 bytes ≈ 71 KB por segundo, más el panel cuando cambia.
@@ -199,8 +201,8 @@ Además de las PCB de los módulos comerciales (Nucleo-64 MB1136 de 4 capas, mó
 
 !tab memoria | Uso de memoria del firmware. | 2.2,1.4,1.6,3.4
 | Recurso | Usado | Disponible | Detalle |
-| Flash | 114 KB | 512 KB (22 %) | HAL, FreeRTOS, FatFs, CMSIS-DSP, USB, fuente |
-| RAM estática | 59 KB | 128 KB (46 %) | Incluye el heap de FreeRTOS (32 KB); quedan 18 KB libres en el heap |
+| Flash | 113 KB | 512 KB (22 %) | HAL, FreeRTOS, FatFs, CMSIS-DSP, USB, fuente |
+| RAM estática | 54 KB | 128 KB (42 %) | Incluye el heap de FreeRTOS (32 KB); quedan 18 KB libres en el heap |
 | Pilas de tareas | 12 KB | heap de 32 KB | DSP 2 KB, teclado 0,5 KB, pantalla 4 KB, USB 1,5 KB, registro 4 KB |
 
 ## Cálculos térmicos y mecánicos
@@ -262,9 +264,9 @@ static void LCD_Write8(uint8_t data)
 
 !src keys | Core/Src/ecg_keys.c | L86-L124 | Tarea del teclado (ecg_keys.c).
 
-**Envío USB con doble buffer.**
+**Envío en reportes HID con doble buffer.**
 
-!src usb | Core/Src/ecg_usb.c | L173-L199 | Tarea USB (ecg_usb.c).
+!src usb | Core/Src/ecg_usb.c | L154-L186 | Reparto del texto en reportes HID (ecg_usb.c).
 
 **Respaldo del reloj.**
 
@@ -312,14 +314,14 @@ Una versión producto con placa propia costaría del orden de USD 45 por unidad 
 | FatFs no reconocía la SD | Plantilla de user_diskio | USER_status con el estado real |
 | SD de 64 GB sin FAT32 | Límite de Windows | Partición de 32 GB con diskpart |
 | Transitorio al reconectar | Escalón en el pasa-altos | Precarga del estado |
-| Datos corruptos por USB | CDC_Transmit_FS no copia | Doble buffer |
+| Datos corruptos por USB | La función de envío USB no copia | Doble buffer |
 | Teclas cambiadas | Orden real de las pistas 3-4-1-2 | Mapeo verificado con multímetro |
 | Ruido con electrodos «bien pegados» | Electrodos reutilizados | Electrodos nuevos, piel limpia, cables sujetos |
 | La PC no detectaba el USB del shield | Huella USB con pines cruzados; J8 corrido un paso | Ficha USB hembra cableada a D+, D− y GND |
 
 # Conclusiones
 
-El sistema cumple los requisitos de la materia y del anteproyecto, con las modificaciones justificadas en el Informe final (pantalla paralela, 84 MHz, 250 Hz efectivos). Funciona igual con los módulos cableados y sobre el shield propio, y el gabinete quedó diseñado para imprimir. El uso de CPU (1,6 %) y de memoria (22 % de Flash, 46 % de RAM) deja margen amplio para crecer. Las mejoras prioritarias son la segunda versión del shield (huella USB corregida y protección ESD), el aislamiento del USB, la alimentación a batería y un reloj de tiempo real para fechar los registros.
+El sistema cumple los requisitos de la materia y del anteproyecto, con las modificaciones justificadas en el Informe final (pantalla paralela, 84 MHz, 250 Hz efectivos, USB HID en lugar de CDC). Funciona igual con los módulos cableados y sobre el shield propio, y el gabinete quedó diseñado para imprimir. El uso de CPU (1,6 %) y de memoria (22 % de Flash, 42 % de RAM) deja margen amplio para crecer. Las mejoras prioritarias son la segunda versión del shield (huella USB corregida y protección ESD), el aislamiento del USB, la alimentación a batería y un reloj de tiempo real para fechar los registros.
 
 #* Bibliografía
 
@@ -343,7 +345,7 @@ El sistema cumple los requisitos de la materia y del anteproyecto, con las modif
 
 [10] Arm Ltd., "CMSIS-DSP Software Library."
 
-[11] USB Implementers Forum, "Universal Serial Bus Class Definitions for Communications Devices (CDC) 1.2."
+[11] USB Implementers Forum, "Device Class Definition for Human Interface Devices (HID) 1.11."
 
 [12] J. G. Webster (Ed.), *Medical Instrumentation: Application and Design*, 4th ed. Wiley, 2010.
 

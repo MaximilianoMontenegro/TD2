@@ -5,7 +5,7 @@
 
 Este informe describe el diseño, la implementación y las pruebas de un **monitor de electrocardiograma (ECG) digital de una derivación** desarrollado como proyecto integrador de Técnicas Digitales II. El equipo adquiere la señal cardíaca con tres electrodos y el módulo analógico AD8232, la digitaliza con el ADC del microcontrolador STM32F446RE (placa NUCLEO-F446RE) y la procesa en tiempo real bajo **FreeRTOS** con filtros digitales de la biblioteca **CMSIS-DSP**. Un detector de complejos QRS basado en Pan-Tompkins y Hamilton-Tompkins calcula la frecuencia cardíaca (FC), el intervalo R-R, la duración del QRS, la amplitud de la onda R y la variabilidad del ritmo, y un **índice de calidad de señal (SQI)** decide si esos valores son confiables antes de mostrarlos.
 
-La información se presenta en una pantalla TFT de 2,4" (ILI9341) en «modo latido», se maneja con un **teclado de membrana de 4 teclas y un menú** (ganancia, filtro, grabación, alarmas y diagnóstico), se graba en una **tarjeta microSD** (un archivo CSV por sesión) y se envía a una PC por **USB CDC**, donde una **interfaz gráfica en Python** muestra el ECG en vivo y permite revisar los registros de la tarjeta.
+La información se presenta en una pantalla TFT de 2,4" (ILI9341) en «modo latido», se maneja con un **teclado de membrana de 4 teclas y un menú** (ganancia, filtro, grabación, alarmas y diagnóstico), se graba en una **tarjeta microSD** (un archivo CSV por sesión) y se envía a una PC por **USB HID**, donde una **interfaz gráfica en Python** muestra el ECG en vivo y permite revisar los registros de la tarjeta.
 
 El hardware se armó en dos etapas con el mismo firmware: primero con los **módulos interconectados por cables** y después sobre un **shield de interconexión** (PCB de una cara diseñada en KiCad y fabricada por el grupo) que reemplaza el cableado. Se diseñó además un **gabinete** en CAD para impresión 3D.
 
@@ -21,7 +21,7 @@ Diseñar y construir un electrocardiógrafo digital portátil de una derivación
 
 ## Alcance
 
-El proyecto abarca la adquisición (AD8232 + ADC + DMA), el procesamiento (filtros y detector de latidos), la presentación (pantalla, teclado y menú), el registro (microSD), la comunicación con la PC (USB CDC e interfaz gráfica), un shield que interconecta los módulos y el diseño del gabinete. El equipo se probó en voluntarios del grupo, en reposo y sentados.
+El proyecto abarca la adquisición (AD8232 + ADC + DMA), el procesamiento (filtros y detector de latidos), la presentación (pantalla, teclado y menú), el registro (microSD), la comunicación con la PC (USB HID e interfaz gráfica), un shield que interconecta los módulos y el diseño del gabinete. El equipo se probó en voluntarios del grupo, en reposo y sentados.
 
 ## Organización del informe
 
@@ -233,7 +233,7 @@ El USB necesita exactamente 48 MHz (± 0,25 %), una precisión que el oscilador 
 | SD SCK / MISO / MOSI | PA5 / PA6 / PA7 | SPI1 (AF5) | Datos de la microSD |
 | SD CS | PB6 | GPIO salida | Selección de la tarjeta |
 | Teclas 1 / 2 / 3 / 4 | PB15 / PB14 / PB2 / PB1 (CN10-26 / 28 / 22 / 24) | GPIO entrada, pull-up | APAGAR / PAUSA / PLAY / MENÚ (y ATRÁS / SUBIR / BAJAR / OK) |
-| USB D− / D+ | PA11 / PA12 (CN10-14 / 12) | USB OTG FS (AF10) | Comunicación con la PC (CDC) |
+| USB D− / D+ | PA11 / PA12 (CN10-14 / 12) | USB OTG FS (AF10) | Comunicación con la PC (HID) |
 | USART2 TX / RX | PA2 / PA3 | USART2 (AF7) | Puerto serie virtual del ST-LINK (921600 baudios) |
 | SWDIO / SWCLK | PA13 / PA14 | SWD | Programación y depuración |
 
@@ -248,7 +248,7 @@ La configuración de periféricos se hizo con STM32CubeMX (archivo .ioc), que ge
 | ADC1 | Canal 10 (PC0), 12 bits, PCLK2/4 = 21 MHz, 480 ciclos de muestreo, disparo TIM3 TRGO, DMA circular | Muestreo sincronizado con el timer; 480 ciclos cargan el capacitor aunque la fuente tenga impedancia alta |
 | DMA2 Stream0 | Periférico → memoria, 16 bits, circular, interrupción con prioridad 5 | Llena el doble buffer sin CPU; prioridad ≥ 5 para poder usar FreeRTOS en la ISR |
 | SPI1 | Maestro, 8 bits, modo 0, NSS por software | Modo que pide la SD; el driver cambia la velocidad (328 kHz / 10,5 MHz) |
-| USB_OTG_FS | Device only, clase CDC, VID 0483 / PID 5740, producto «ECG TD2 UTN FRBA» | Puerto COM virtual sin driver adicional en Windows 10/11 |
+| USB_OTG_FS | Device only, clase Custom HID, VID 0483 / PID 5750, producto «ECG TD2 UTN FRBA» | Reportes de 64 bytes cada 1 ms como máximo; funciona con el driver HID del sistema operativo |
 | USART2 | 921600 baudios, 8N1 | Enviar 250 muestras/s como texto al Serial Plotter |
 | GPIO | LO± con pull-down; SDN salida; bus del LCD push-pull de alta velocidad; teclas con pull-up | Sin módulo, LO± leen «conectado» en vez de flotar |
 | Base de tiempo HAL | TIM4 | El SysTick lo usa FreeRTOS |

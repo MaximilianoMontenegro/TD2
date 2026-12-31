@@ -4,7 +4,7 @@ ecg_monitor_usb.py — Interfaz gráfica del Monitor de ECG (TD II, UTN FRBA)
 
 Dos usos en la misma ventana:
 
-EN VIVO   Recibe por USB (puerto COM virtual) el ECG y los parámetros que el
+EN VIVO   Recibe por USB (dispositivo HID, sin puerto COM) el ECG y los parámetros que el
           equipo muestra en su pantalla:
             * Trazo de ECG en movimiento (últimos 5 s) sobre papel de ECG.
             * Panel con FC, R-R, QRS, onda R y variabilidad, con su rango
@@ -21,16 +21,18 @@ ARCHIVO   Abre un registro guardado en la microSD del equipo (ECG_nnnn.CSV) o
               latidos, eventos e índice de ruido.
 
 Herramientas: Tkinter (ventanas, viene con Python), matplotlib (gráfico)
-y pyserial (puerto serie). Instalación:  pip install -r requirements.txt
+y hidapi (USB HID). Instalación:  pip install -r requirements.txt
 
 Uso:
-    python ecg_monitor_usb.py                       abre la ventana; elegir el puerto y "Conectar"
-    python ecg_monitor_usb.py --puerto COM5         conecta directo a COM5
+    python ecg_monitor_usb.py                       abre la ventana; tocar "Conectar"
+    python ecg_monitor_usb.py --conectar            conecta directo al equipo
     python ecg_monitor_usb.py --archivo F:\\ECG_0005.CSV   abre un registro de la SD
     python ecg_monitor_usb.py --archivo F:\\ECG_0005.CSV --desde 120   (desde el segundo 120)
     python ecg_monitor_usb.py --demo                sin placa: simula el envío USB con un registro
 
-Protocolo (texto, una línea por mensaje, ver Core/Inc/ecg_usb.h):
+Reporte HID de 64 bytes (ver Core/Inc/ecg_usb.h): cantidad de bytes de texto,
+número de reporte (0 a 255) y hasta 62 bytes de texto. Al unirlos se obtiene el
+protocolo, con una línea por mensaje:
     E,<base>,<v0>,...,<v24>     25 muestras (counts, 250 Hz), cada 100 ms
     P,<fc>,<rr>,<qrs>,<r>,<var>,<reg>,<sqi>,<cc>,<lead>,<med>,<pausa>,<rec>,<alarma>,<filtro>
     B,<r>                        latido válido (índice de la onda R)
@@ -61,17 +63,20 @@ from matplotlib.ticker import MultipleLocator, FuncFormatter
 from matplotlib.collections import LineCollection
 
 try:
-    import serial
-    import serial.tools.list_ports
+    import hid
+    if not hasattr(hid, "device"):       # es el paquete "hid", no "hidapi"
+        hid = None
 except ImportError:                      # se avisa al intentar conectar
-    serial = None
+    hid = None
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 DATOS_DIR = os.path.normpath(os.path.join(AQUI, "..", "analisis_python", "datos"))
 DEMO_CSV = os.path.join(DATOS_DIR, "ECG_0003.CSV")
 
-# Identificación USB del equipo (CDC de ST, generado por CubeMX)
-USB_VID, USB_PID = 0x0483, 0x5740
+# Identificación USB del equipo (Custom HID de ST, generado por CubeMX)
+USB_VID, USB_PID = 0x0483, 0x5750
+USB_PRODUCTO = "ECG TD2"
+REPORTE = 64                 # bytes de cada reporte HID
 
 FS_DEF = 250                 # muestras por segundo (lo confirma la línea I)
 CPM_DEF = 1365.0             # counts del ADC por mV (lo confirma la línea I)
@@ -351,27 +356,53 @@ class Registro:
 # ===========================================================================
 # Fuentes de datos en vivo (cada una corre en su propio hilo y entrega líneas)
 # ===========================================================================
-class FuenteSerie(threading.Thread):
-    """Lee líneas del puerto COM virtual del equipo."""
+class Reportes:
+    """Une los reportes HID y entrega las líneas de texto completas."""
 
-    def __init__(self, puerto, cola):
+    def __init__(self):
+        self.resto = b""                  # línea que sigue en el próximo reporte
+        self.siguiente = None             # número de reporte esperado
+        self.perdidos = 0
+
+    def agregar(self, r):
+        r = bytes(r)
+        if len(r) < 3 or not 1 <= r[0] <= len(r) - 2:
+            return []
+        if self.siguiente is not None and r[1] != self.siguiente:
+            self.perdidos += (r[1] - self.siguiente) & 0xFF
+            self.resto = b""              # falta un pedazo: no mezclar dos líneas
+        self.siguiente = (r[1] + 1) & 0xFF
+        *lineas, self.resto = (self.resto + r[2:2 + r[0]]).split(b"\r\n")
+        return [ln.decode("ascii", errors="ignore") for ln in lineas]
+
+
+class FuenteHID(threading.Thread):
+    """Lee los reportes USB HID del equipo."""
+
+    def __init__(self, ruta, cola):
         super().__init__(daemon=True)
-        self.puerto, self.cola = puerto, cola
+        self.ruta, self.cola = ruta, cola
         self.activo = True
 
     def run(self):
+        dev = hid.device()
         try:
-            # La velocidad no importa en USB CDC (la transferencia es a 12 Mbit/s),
-            # pero pyserial pide un valor.
-            with serial.Serial(self.puerto, 115200, timeout=0.2) as sp:
-                sp.reset_input_buffer()
-                self.cola.put(("estado", f"Conectado a {self.puerto}"))
-                while self.activo:
-                    ln = sp.readline()
-                    if ln:
-                        self.cola.put(("linea", ln.decode("ascii", errors="ignore")))
-        except Exception as e:                      # desenchufado, puerto ocupado...
-            self.cola.put(("error", f"{self.puerto}: {e}"))
+            dev.open_path(self.ruta)
+        except Exception:
+            self.cola.put(("error", "No se pudo abrir el equipo: tocar ↻ y volver a conectar"))
+            return
+        try:
+            self.cola.put(("estado", "Conectado por USB HID"))
+            reportes = Reportes()
+            while self.activo:
+                r = dev.read(REPORTE, 200)          # espera hasta 200 ms
+                if r:
+                    for ln in reportes.agregar(r):
+                        self.cola.put(("linea", ln))
+        except Exception:                           # desenchufado
+            self.cola.put(("error", "Se perdió la conexión USB con el equipo"))
+        finally:
+            dev.close()
 
     def detener(self):
         self.activo = False
@@ -427,16 +458,19 @@ class FuenteDemo(threading.Thread):
         self.activo = False
 
 
-def puertos_disponibles():
-    """Lista (dispositivo, descripción); el equipo ECG va primero."""
-    if serial is None:
+def equipos_disponibles():
+    """Lista (ruta, nombre) de los equipos HID conectados; el ECG va primero.
+
+    El VID/PID es el genérico de ST para Custom HID: otra placa podría usar el
+    mismo, por eso también se mira el nombre del producto."""
+    if hid is None:
         return []
     lst = []
-    for p in serial.tools.list_ports.comports():
-        es_ecg = (p.vid == USB_VID and p.pid == USB_PID)
-        desc = ("ECG TD2 (USB)  " if es_ecg else "") + (p.description or "")
-        lst.append((0 if es_ecg else 1, p.device, desc))
-    return [(d, s) for _, d, s in sorted(lst)]
+    for d in hid.enumerate(USB_VID, USB_PID):
+        nombre = d.get("product_string") or "Dispositivo HID"
+        lst.append((0 if USB_PRODUCTO in nombre else 1, d["path"],
+                    f"{nombre}  (HID {USB_VID:04X}:{USB_PID:04X})"))
+    return [(r, n) for _, r, n in sorted(lst)]
 
 
 def carpeta_sd():
@@ -499,7 +533,7 @@ class Monitor:
         self._barra()
         self._barra_archivo()
         self._cuerpo()
-        self.actualizar_puertos()
+        self.actualizar_equipos()
         root.protocol("WM_DELETE_WINDOW", self.salir)
         root.after(REFRESCO_MS, self.tick)
 
@@ -507,8 +541,8 @@ class Monitor:
             self.abrir_archivo(args.archivo, args.desde)
         elif args.demo is not None:
             self.iniciar_demo(args.demo or DEMO_CSV)
-        elif args.puerto:
-            self.conectar(args.puerto)
+        elif args.conectar:
+            self.alternar_conexion()
 
     # ---------------------------------------------------------------- interfaz
     def _estilos(self):
@@ -523,10 +557,10 @@ class Monitor:
     def _barra(self):
         b = self.barra = ttk.Frame(self.root, style="Barra.TFrame", padding=(10, 8))
         b.pack(side="top", fill="x")
-        ttk.Label(b, text="Puerto:").pack(side="left")
-        self.cb_puerto = ttk.Combobox(b, width=38, state="readonly")
-        self.cb_puerto.pack(side="left", padx=(6, 6))
-        ttk.Button(b, text="↻", width=3, command=self.actualizar_puertos).pack(side="left")
+        ttk.Label(b, text="Equipo:").pack(side="left")
+        self.cb_equipo = ttk.Combobox(b, width=38, state="readonly")
+        self.cb_equipo.pack(side="left", padx=(6, 6))
+        ttk.Button(b, text="↻", width=3, command=self.actualizar_equipos).pack(side="left")
         self.bt_con = ttk.Button(b, text="Conectar", command=self.alternar_conexion)
         self.bt_con.pack(side="left", padx=(8, 0))
         ttk.Button(b, text="Abrir archivo SD…", command=self.abrir_archivo).pack(side="left", padx=(8, 0))
@@ -639,35 +673,37 @@ class Monitor:
         self.lb_stats.pack(side="bottom", anchor="w")
 
     # ---------------------------------------------------------------- conexión
-    def actualizar_puertos(self):
-        self.puertos = puertos_disponibles()
-        self.cb_puerto["values"] = [f"{d}  —  {s}" for d, s in self.puertos]
-        if self.puertos:
-            self.cb_puerto.current(0)
+    def actualizar_equipos(self):
+        self.equipos = equipos_disponibles()
+        self.cb_equipo["values"] = [n for _, n in self.equipos]
+        if self.equipos:
+            self.cb_equipo.current(0)
         else:
-            self.cb_puerto.set("(no hay puertos COM)")
+            self.cb_equipo.set("(equipo no conectado)")
 
     def alternar_conexion(self):
         if self.fuente is not None:
             self.desconectar()
             return
-        if serial is None:
-            messagebox.showerror("Falta pyserial", "Instalar con:  pip install pyserial")
+        if hid is None:
+            messagebox.showerror("Falta hidapi", "Instalar con:  pip install hidapi")
             return
-        i = self.cb_puerto.current()
-        if i < 0 or not self.puertos:
-            messagebox.showwarning("Puerto", "No hay un puerto seleccionado. Conectar la placa y tocar ↻.")
+        if not self.equipos:                        # quizás se enchufó después
+            self.actualizar_equipos()
+        i = self.cb_equipo.current()
+        if i < 0 or not self.equipos:
+            messagebox.showwarning("Equipo", "No se encontró el equipo. Revisar el cable USB y tocar ↻.")
             return
-        self.conectar(self.puertos[i][0])
+        self.conectar(self.equipos[i][0])
 
-    def conectar(self, puerto):
+    def conectar(self, ruta):
         self._modo_vivo()
         self.desconectar()
         self.proto = Protocolo()
-        self.fuente = FuenteSerie(puerto, self.cola)
+        self.fuente = FuenteHID(ruta, self.cola)
         self.fuente.start()
         self.bt_con.config(text="Desconectar")
-        self.lb_con.config(text=f"Abriendo {puerto}…", foreground=C_AMAR)
+        self.lb_con.config(text="Abriendo el equipo…", foreground=C_AMAR)
 
     def iniciar_demo(self, ruta):
         if ruta is None:
@@ -1086,7 +1122,7 @@ def captura(root, ruta, segundos):
 
 def main():
     ap = argparse.ArgumentParser(description="Monitor de ECG por USB (TD II, UTN FRBA)")
-    ap.add_argument("--puerto", help="puerto COM del equipo, p. ej. COM5")
+    ap.add_argument("--conectar", action="store_true", help="conectar directo al equipo por USB")
     ap.add_argument("--archivo", help="abrir un registro de la microSD (ECG_nnnn.CSV) o de la PC")
     ap.add_argument("--demo", nargs="?", const="", default=None,
                     help="simular el envío USB con un registro, sin la placa")
