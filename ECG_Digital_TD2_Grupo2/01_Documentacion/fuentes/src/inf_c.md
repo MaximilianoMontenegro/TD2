@@ -185,7 +185,7 @@ La {tab:probs} resume los problemas más importantes del desarrollo, agrupados p
 
 # Videos de demostración {#videos}
 
-Los siguientes videos muestran el equipo funcionando. Los videos 1 a 4 corresponden a la versión con módulos cableados y el 5 al montaje sobre el shield ({tab:videos}). En todos la PC se conecta por puerto COM, porque son anteriores al cambio a HID.
+Los siguientes videos muestran el equipo funcionando. El video 5 corresponde al montaje sobre el shield y el resto a la versión con módulos cableados ({tab:videos}). En los videos 1 a 5 la PC se conecta por puerto COM, porque son anteriores al cambio a HID; los videos 6 a 8 son de la versión HID.
 
 !tab videos | Videos del proyecto, publicados en YouTube. | 0.5,2.1,1.0,3.0,2.1
 | N.º | Título | Duración | Contenido | Enlace |
@@ -194,6 +194,9 @@ Los siguientes videos muestran el equipo funcionando. Los videos 1 a 4 correspon
 | 3 | Monitor de ECG: insumos y preparación | 2:07 | Electrodos descartables, gel conductor y alcohol | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
 | 4 | Monitor de ECG: colocación de los electrodos | 1:19 | Posición de RA (rojo), LA (amarillo) y RL (verde) | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
 | 5 | Monitor de ECG montado sobre el shield | 0:38 | Equipo sobre el shield de interconexión: pantalla, teclado, ficha USB e interfaz de PC recibiendo el ECG | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
+| 6 | Monitor de ECG: USB como HID, sin puerto COM | 2:31 | Administrador de dispositivos, conexión desde la interfaz de PC y ECG en vivo | [youtu.be/qqE6gA-ZsUk](https://youtu.be/qqE6gA-ZsUk) |
+| 7 | Monitor de ECG: microSD, parte 1, grabación | 2:12 | Archivo nuevo, marcas de eventos, retiro de la tarjeta y archivos en la PC | [youtu.be/vyzX6hb3i48](https://youtu.be/vyzX6hb3i48) |
+| 8 | Monitor de ECG: microSD, parte 2, lectura | 2:18 | Registro abierto en la interfaz de PC: reproducción, eventos, velocidad y cursor | [youtu.be/9oG5k7-r5pc](https://youtu.be/9oG5k7-r5pc) |
 
 # Conclusiones {#conclusiones}
 

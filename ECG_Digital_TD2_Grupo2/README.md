@@ -28,10 +28,13 @@ El hardware existe en dos montajes con el mismo firmware: los módulos intercone
 | 3 | Insumos y preparación | 2:07 | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
 | 4 | Colocación de los electrodos | 1:19 | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
 | 5 | Equipo montado sobre el shield | 0:38 | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
+| 6 | USB como HID, sin puerto COM | 2:31 | [youtu.be/qqE6gA-ZsUk](https://youtu.be/qqE6gA-ZsUk) |
+| 7 | microSD, parte 1: grabación | 2:12 | [youtu.be/vyzX6hb3i48](https://youtu.be/vyzX6hb3i48) |
+| 8 | microSD, parte 2: lectura | 2:18 | [youtu.be/9oG5k7-r5pc](https://youtu.be/9oG5k7-r5pc) |
 
-En estos videos la PC se conecta por puerto COM (USB CDC). Después, a pedido de la cátedra, la comunicación se pasó a USB HID.
+En los videos 1 a 5 la PC se conecta por puerto COM (USB CDC). Después, a pedido de la cátedra, la comunicación se pasó a USB HID: los videos 6 a 8 son de esa versión.
 
-El video 2 se recomprimió para quedar por debajo del límite de 100 MB por archivo de GitHub; la versión de calidad completa es la de YouTube. Los videos en inglés están solo en esta carpeta.
+El video 2 se recomprimió para quedar por debajo del límite de 100 MB por archivo de GitHub; la versión de calidad completa es la de YouTube. Los videos 6 a 8 están solo en YouTube. Los videos en inglés están en esta carpeta y en [YouTube](https://www.youtube.com/playlist?list=PLTE4PkWQHF54).
 
 ## Uso rápido
 

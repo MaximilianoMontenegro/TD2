@@ -240,3 +240,6 @@ Si el problema continúa, consulte el **Manual de reparaciones**.
 | 3 | Insumos y preparación | 2:07 | [youtu.be/3hZmCh_mFsk](https://youtu.be/3hZmCh_mFsk) |
 | 4 | Colocación de los electrodos | 1:19 | [youtu.be/VBcKKKHl7Q0](https://youtu.be/VBcKKKHl7Q0) |
 | 5 | Equipo montado sobre el shield | 0:38 | [youtu.be/kSacya3A-mw](https://youtu.be/kSacya3A-mw) |
+| 6 | USB como HID, sin puerto COM | 2:31 | [youtu.be/qqE6gA-ZsUk](https://youtu.be/qqE6gA-ZsUk) |
+| 7 | microSD, parte 1: grabación | 2:12 | [youtu.be/vyzX6hb3i48](https://youtu.be/vyzX6hb3i48) |
+| 8 | microSD, parte 2: lectura | 2:18 | [youtu.be/9oG5k7-r5pc](https://youtu.be/9oG5k7-r5pc) |
